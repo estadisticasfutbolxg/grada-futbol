@@ -4,7 +4,7 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 function harness(){
  const nodes=new Map(),listeners=new Map();let context;
  class Element{
-  constructor(){this.html='';this.value='';this.hidden=false;this.open=false;this.disabled=false;this.dataset={};this.textContent='';this.style={};this.offsetWidth=280;this.offsetHeight=90;this.classList={toggle(){},contains:()=>false};}
+  constructor(){this.html='';this.value='';this.hidden=false;this.open=false;this.disabled=false;this.dataset={};this.textContent='';this.style={};this.events=new Map();this.offsetWidth=280;this.offsetHeight=90;this.classList={toggle(){},contains:()=>false};}
   set innerHTML(value){this.html=value;this.buttonCache=null;this.labelCache=null;this.detailCache=null;this.pointCache=null;}
   get innerHTML(){return this.html;}
   get options(){return [...this.html.matchAll(/<option value="([^"]*)"[^>]*>(.*?)<\/option>/g)].map(m=>({value:m[1],textContent:m[2]}));}
@@ -17,6 +17,9 @@ function harness(){
    const label=new Element(),input=new Element();input.value=m[1];input.checked=!!m[2];input.disabled=!!m[3];input.closest=s=>s==='input[type="checkbox"]'?input:null;label.textContent=m[4].replace(/<[^>]*>/g,'');label.input=input;return label;
   });}
   get details(){return this.detailCache??=[...this.html.matchAll(/<details[^>]*id="([^"]*)"([^>]*)>/g)].map(m=>{const el=new Element();el.id=m[1];el.open=m[2].includes('open');return el;});}
+  addEventListener(type,fn){if(!this.events.has(type))this.events.set(type,new Set());this.events.get(type).add(fn);}
+  removeEventListener(type,fn){this.events.get(type)?.delete(fn);}
+  dispatchEvent(event){for(const fn of this.events.get(event.type)||[])fn(event);return true;}
   getBoundingClientRect(){return {left:100,top:100,bottom:130};}
   contains(el){return el===this;}
   closest(){return new Element();}
@@ -33,7 +36,7 @@ function harness(){
   return match?[...nodes.values()].flatMap(el=>[...el.buttons,...el.points]).filter(el=>Object.hasOwn(el.dataset,match[1].replace(/-([a-z])/g,(_,c)=>c.toUpperCase()))):[];
  };
  context={console,URLSearchParams,Intl,setTimeout,clearTimeout,location:{search:''},document:{querySelector:node,querySelectorAll:queryAll,addEventListener:(type,fn)=>{if(!listeners.has(type))listeners.set(type,[]);listeners.get(type).push(fn);}},addEventListener(){},innerWidth:1280,innerHeight:800,scrollTo(){},GradaOwner:{init(){}}};context.window=context;
- for(const [global,file]of Object.entries({GradaLeagues:'leagues',GradaMetrics:'metrics',GradaFairplay:'fairplay',GradaSecurity:'security',GradaUnderstat:'understat',GradaLaLiga:'laliga',GradaRoles:'roles',GradaNationality:'nationality',GradaFotmob:'fotmob',GradaIdentity:'identity',GradaPositions:'positions',GradaCombined:'combined',GradaCompetitions:'competitions',GradaScopes:'scopes',GradaClubs:'clubs',GradaBranding:'branding',GradaFilters:'filters',GradaRadar:'radar',GradaSquads:'squads',GradaScores:'scores',GradaNations:'nations',GradaIdeal:'ideal',GradaDistributions:'distributions',GradaExplore:'explore',GradaProfiles:'profiles',GradaRefresh:'refresh',GradaFantasy:'fantasy-analysis',GradaDates:'dates'}))context[global]=require('../../dist/'+file+'.js');
+ for(const [global,file]of Object.entries({GradaLeagues:'leagues',GradaMetrics:'metrics',GradaFairplay:'fairplay',GradaSecurity:'security',GradaUnderstat:'understat',GradaLaLiga:'laliga',GradaRoles:'roles',GradaNationality:'nationality',GradaFotmob:'fotmob',GradaIdentity:'identity',GradaPositions:'positions',GradaCombined:'combined',GradaCompetitions:'competitions',GradaScopes:'scopes',GradaClubs:'clubs',GradaBranding:'branding',GradaFilters:'filters',GradaRadar:'radar',GradaSquads:'squads',GradaScores:'scores',GradaNations:'nations',GradaIdeal:'ideal',GradaDistributions:'distributions',GradaChartZoom:'chart-zoom',GradaExplore:'explore',GradaProfiles:'profiles',GradaRefresh:'refresh',GradaFantasy:'fantasy-analysis',GradaDates:'dates'}))context[global]=require('../../dist/'+file+'.js');
  vm.createContext(context);vm.runInContext(fs.readFileSync(path.join(__dirname,'../../dist/components.js'),'utf8'),context);
  const source=fs.readFileSync(path.join(__dirname,'../../dist/app.js'),'utf8');if(!source.endsWith('start();\n'))throw new Error('Unexpected app entrypoint');
  vm.runInContext(source.slice(0,-'start();\n'.length),context);

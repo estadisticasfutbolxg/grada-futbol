@@ -1,9 +1,10 @@
 (function(root){
  'use strict';
- const node=typeof module==='object'&&module.exports,radar=node?require('./radar.js'):root.GradaRadar,leagues=node?require('./leagues.js'):root.GradaLeagues;
+ const node=typeof module==='object'&&module.exports,radar=node?require('./radar.js'):root.GradaRadar,leagues=node?require('./leagues.js'):root.GradaLeagues,branding=node?require('./branding.js'):root.GradaBranding;
  const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const profiles={all:'Todos los perfiles',DEL:'Delanteros',DEF:'Defensas centrales y otros',DEF_FB:'Laterales y carrileros',MED_ATT:'Centrocampistas ofensivos',MED_DEF:'Centrocampistas defensivos',MED:'Centrocampistas sin clasificar',POR:'Porteros'};
  const palette=['#24734c','#3268a8','#a26028','#824b98','#167982','#a33d58','#69752c','#4f5caa','#b04c30','#397e6b','#77552f','#916184','#386883','#77713c','#784f69','#4c7480','#9b632f','#5b6277'];
+ function competitionName(id){const all=leagues.list(),item=all.find(l=>l.id===id);return item?item.name+(all.some(l=>l.id!==id&&l.name===item.name)?' · '+(branding.country(id)?.name||id):''):id||'';}
  const color=id=>palette[Math.max(0,leagues.list().findIndex(l=>l.id===id))%palette.length];
  const number=value=>Number.isFinite(value)?new Intl.NumberFormat('es-ES',{maximumFractionDigits:3}).format(value):'—';
  function quantile(sorted,p){const index=(sorted.length-1)*p,lower=Math.floor(index);return sorted[lower]+(sorted[Math.ceil(index)]-sorted[lower])*(index-lower);}
@@ -11,7 +12,7 @@
   return model.data.players.flatMap(player=>{const p=model.players.get(player);return Number.isFinite(p?.score)&&p.score>=0&&p.score<=1&&(profile==='all'||p.profileKey===profile)?[{player,profile:p}]:[];});
  }
  function histograms(model,profile='all'){
-  const groups=new Map(),catalog=new Map(leagues.list().map(l=>[l.id,l.name]));for(const {player,profile:p}of rows(model,profile)){
+  const groups=new Map(),catalog=new Map(leagues.list().map(l=>[l.id,competitionName(l.id)]));for(const {player,profile:p}of rows(model,profile)){
    const id=player.league_key||model.data.metadata.league_key;if(!catalog.has(id))continue;
    if(!groups.has(id))groups.set(id,{id,name:catalog.get(id),bins:Array(10).fill(0),count:0,sum:0,values:[]});
    const g=groups.get(id);g.bins[Math.min(9,Math.floor(p.score*10))]++;g.count++;g.sum+=p.score;g.values.push(p.score);
@@ -28,18 +29,46 @@
   }
   return {points,excluded:available.length-points.length};
  }
- function histogramHTML(groups,{hidden=new Set()}={}){
+ const scoreNumber=value=>Number.isFinite(value)?new Intl.NumberFormat('es-ES',{minimumFractionDigits:3,maximumFractionDigits:3}).format(value):'—';
+ const groupOrder=(a,b)=>b.median-a.median||a.name.localeCompare(b.name,'es');
+ const frequencyMaximum=groups=>Math.min(100,Math.max(10,Math.ceil(Math.max(0,...groups.flatMap(g=>g.bins.map(n=>n/g.count*100)))/10)*10));
+ function legendHTML(groups,{hidden=new Set()}={}){
+  const legend=[...groups].sort(groupOrder).map(g=>'<button type="button" class="distribution-legend-item" data-distribution-series="'+esc(g.id)+'" aria-pressed="'+!hidden.has(g.id)+'"><svg width="18" height="8" aria-hidden="true"><path d="M0 4H18" stroke="'+color(g.id)+'" stroke-width="3"/></svg><span>'+esc(g.name)+'</span><small>'+g.count+'</small></button>').join('');
+  return '<div class="distribution-legend" aria-label="Ligas visibles en los gráficos">'+legend+'</div>'+(groups.some(g=>hidden.has(g.id))?'<button class="linkbtn" type="button" data-distribution-reset="true">Mostrar todas</button>':'');
+ }
+ function histogramHTML(groups,{hidden=new Set(),legend=true}={}){
   if(!groups.length)return '<p class="empty">No hay scores disponibles para esta selección.</p>';
-  // The axis always uses all selected groups; hiding a trace never rescales it.
-  const maximum=Math.min(100,Math.max(10,Math.ceil(Math.max(...groups.flatMap(g=>g.bins.map(n=>n/g.count*100)))/10)*10)),y=value=>300-value/maximum*240;
-  const grid=Array.from({length:5},(_,i)=>{const value=maximum*i/4;return '<path d="M60 '+y(value)+'H700" class="distribution-gridline"/><text x="48" y="'+(y(value)+5)+'" text-anchor="end">'+number(value)+' %</text>';}).join('');
-  const ticks=Array.from({length:11},(_,i)=>'<text x="'+(60+i*64)+'" y="326" text-anchor="middle">'+number(i/10)+'</text>').join('');
-  const series=groups.filter(g=>!hidden.has(g.id)).map(g=>{
-   const values=g.bins.map(n=>n/g.count*100),path=values.map((v,i)=>(i?'V':'M60 ')+y(v)+'H'+(60+(i+1)*64)).join(' ');
-   return '<g class="distribution-series" tabindex="0" role="img" aria-label="'+esc(g.name)+'" data-distribution-trace="'+esc(g.id)+'"><title>'+esc(g.name)+' · '+g.count+' jugadores</title><path d="'+path+'" fill="none" stroke="'+color(g.id)+'" stroke-width="2.4" stroke-linejoin="round"/>'+values.map((value,i)=>'<circle cx="'+(92+i*64)+'" cy="'+y(value)+'" r="3" fill="'+color(g.id)+'"><title>'+esc(g.name)+' · score '+number(i/10)+'–'+number((i+1)/10)+': '+g.bins[i]+' jugadores · '+number(value)+' %</title></circle>').join('')+'</g>';
+  const ordered=[...groups].sort(groupOrder),visible=ordered.filter(g=>!hidden.has(g.id)),height=96+visible.length*42,x=value=>230+value*600,bottom=height-40;
+  const grid=Array.from({length:11},(_,i)=>'<path d="M'+x(i/10)+' 26V'+bottom+'" class="distribution-gridline"/><text x="'+x(i/10)+'" y="'+(bottom+24)+'" text-anchor="middle">'+number(i/10)+'</text>').join('');
+  const rows=visible.map((g,i)=>{
+   const y=49+i*42,description=g.name+' · '+g.count+' jugadores · mediana '+scoreNumber(g.median)+' · media '+scoreNumber(g.mean)+' · mitad central '+scoreNumber(g.p25)+' a '+scoreNumber(g.p75)+' · mínimo '+scoreNumber(g.min)+' · máximo '+scoreNumber(g.max);
+   return '<g class="distribution-boxplot-row" tabindex="0" role="img" aria-label="'+esc(description)+'" data-distribution-trace="'+esc(g.id)+'"><title>'+esc(description)+'</title><text x="12" y="'+(y-2)+'" class="distribution-boxplot-name">'+esc(g.name)+'</text><text x="12" y="'+(y+14)+'" class="distribution-row-sub">'+g.count+' jugadores</text><line x1="'+x(g.min)+'" x2="'+x(g.max)+'" y1="'+y+'" y2="'+y+'" stroke="'+color(g.id)+'" stroke-width="1.5"/><path d="M'+x(g.min)+' '+(y-5)+'v10 M'+x(g.max)+' '+(y-5)+'v10" fill="none" stroke="'+color(g.id)+'"/><rect x="'+x(g.p25)+'" y="'+(y-9)+'" width="'+((g.p75-g.p25)*600)+'" height="18" rx="3" fill="'+color(g.id)+'" fill-opacity=".2" stroke="'+color(g.id)+'"/><line x1="'+x(g.median)+'" x2="'+x(g.median)+'" y1="'+(y-11)+'" y2="'+(y+11)+'" stroke="'+color(g.id)+'" stroke-width="3"/><circle cx="'+x(g.mean)+'" cy="'+y+'" r="4" fill="white" stroke="'+color(g.id)+'" stroke-width="2"/><text x="885" y="'+(y+5)+'" text-anchor="end" class="distribution-boxplot-median">'+scoreNumber(g.median)+'</text></g>';
   }).join('');
-  const legend=groups.map(g=>'<button type="button" class="distribution-legend-item" data-distribution-series="'+esc(g.id)+'" aria-pressed="'+!hidden.has(g.id)+'"><svg width="18" height="8" aria-hidden="true"><path d="M0 4H18" stroke="'+color(g.id)+'" stroke-width="3"/></svg><span>'+esc(g.name)+'</span><small>'+g.count+'</small></button>').join('');
-  return '<div class="distribution-chart-frame"><svg class="distribution-combined" viewBox="0 0 760 360" role="group" aria-label="Distribuciones de scores por liga con una escala común" data-frequency-maximum="'+maximum+'"><rect x="60" y="60" width="640" height="240" rx="8" class="distribution-plot-bg"/>'+grid+ticks+'<text x="60" y="30">Porcentaje de jugadores</text><text x="380" y="354" text-anchor="middle">Score de jugador</text>'+series+'</svg></div><div class="distribution-legend" aria-label="Ligas visibles en los gráficos">'+legend+'</div>'+(groups.some(g=>hidden.has(g.id))?'<button class="linkbtn" type="button" data-distribution-reset="true">Mostrar todas</button>':'');
+  return '<div class="distribution-chart-frame"><svg class="distribution-combined" viewBox="0 0 910 '+height+'" role="group" aria-label="Comparación de scores por liga: mediana, mitad central y rango" data-score-min="0" data-score-max="1"><rect x="230" y="26" width="600" height="'+(bottom-26)+'" rx="8" class="distribution-plot-bg"/>'+grid+'<text x="12" y="18">Competición</text><text x="885" y="18" text-anchor="end">Mediana</text>'+rows+(visible.length?'':'<text x="530" y="47" text-anchor="middle">Activa alguna liga en la leyenda</text>')+'</svg></div><p class="sub distribution-boxplot-key">La raya marca la mediana; el punto, la media. La banda contiene la mitad central de los jugadores. Los extremos muestran el mínimo y el máximo.</p>'+(legend?legendHTML(ordered,{hidden}):'');
+ }
+ function heatmapHTML(groups,{hidden=new Set()}={}){
+  if(!groups.length)return '<p class="empty">No hay scores disponibles para esta selección.</p>';
+  const visible=[...groups].filter(g=>!hidden.has(g.id)).sort(groupOrder),maximum=frequencyMaximum(groups);
+  if(!visible.length)return '<p class="empty">Muestra alguna liga en la leyenda para comparar sus tramos.</p>';
+  const headers=Array.from({length:10},(_,i)=>'<th scope="col">'+number(i/10)+'–'+number((i+1)/10)+'</th>').join('');
+  const rows=visible.map(g=>'<tr><th scope="row">'+esc(g.name)+'<small>'+g.count+' jugadores</small></th>'+g.bins.map((n,i)=>{
+   const percentage=n/g.count*100,level=percentage===0?0:Math.min(5,Math.max(1,Math.ceil(percentage/maximum*5))),label=g.name+' · score '+number(i/10)+'–'+number((i+1)/10)+' · '+n+' de '+g.count+' jugadores · '+new Intl.NumberFormat('es-ES',{maximumFractionDigits:1}).format(percentage)+' %';
+   return '<td class="distribution-frequency frequency-level-'+level+'" title="'+esc(label)+'" data-frequency="'+percentage+'">'+new Intl.NumberFormat('es-ES',{maximumFractionDigits:1}).format(percentage)+' %</td>';
+  }).join('')+'</tr>').join('');
+  return '<p class="sub">Más oscuro significa más jugadores en ese tramo. Cada fila suma el 100 %. Escala de color común: 0–'+number(maximum)+' %.</p><div class="tablewrap"><table class="distribution-heatmap" data-frequency-maximum="'+maximum+'"><thead><tr><th scope="col">Score / competición</th>'+headers+'</tr></thead><tbody>'+rows+'</tbody></table></div>';
+ }
+ function teamLinesHTML(model,{hidden=new Set()}={}){
+  const rows=(model.data.teams||[]).flatMap(team=>{
+   const league=team.league_key||model.data.metadata?.league_key,summary=model.overall?.teams?.get(String(team.id));
+   return !hidden.has(league)&&Number.isFinite(team.matches)&&team.matches>=5&&Number.isFinite(summary?.area)&&summary.area>=0&&summary.area<=1?[{team,summary}]:[];
+  }).sort((a,b)=>b.summary.area-a.summary.area||a.team.name.localeCompare(b.team.name,'es')||String(a.team.id).localeCompare(String(b.team.id))).slice(0,20);
+  if(!rows.length)return '<p class="empty">No hay equipos visibles con score disponible y al menos 5 partidos.</p>';
+  const columns=[['POR','Portería'],['DEF','Defensa'],['MED','Mediocampo'],['DEL','Delantera']];
+  function scoreCell(summary){
+   const score=summary?.area,known=summary?.validPlayers,total=summary?.totalPlayers,coverage=Number.isInteger(known)&&Number.isInteger(total)?known+'/'+total+' jugadores':'Cobertura no disponible',valid=Number.isFinite(score)&&score>=0&&score<=1,level=valid?Math.min(5,Math.floor(score*5)):null;
+   return '<td class="team-line-score '+(valid?'team-line-level-'+level:'team-line-pending')+'" title="'+esc(coverage)+'"><strong>'+scoreNumber(score)+'</strong><small>'+esc(coverage)+'</small></td>';
+  }
+  return '<p class="sub">Hasta 20 equipos por score general, con al menos 5 partidos. Cada línea usa los mismos scores de sus jugadores, ponderados por minutos. Pulsa un equipo para ver quiénes cuentan. El filtro de perfil de jugador no cambia estas líneas.</p><div class="tablewrap"><table class="distribution-team-lines"><thead><tr><th scope="col">Score general</th><th scope="col">Equipo</th>'+columns.map(([,label])=>'<th scope="col">'+label+'</th>').join('')+'</tr></thead><tbody>'+rows.map(({team,summary})=>'<tr>'+scoreCell(summary)+'<th scope="row"><button type="button" class="namebtn" data-analysis-team="'+esc(team.id)+'">'+esc(team.name)+'</button><small>'+esc(competitionName(team.league_key||model.data.metadata?.league_key)||team.league||'')+'</small></th>'+columns.map(([key])=>scoreCell(model.units?.get(key)?.teams?.get(String(team.id)))).join('')+'</tr>').join('')+'</tbody></table></div>';
  }
  function summaryHTML(groups){
   if(!groups.length)return '<p class="empty">No hay scores disponibles para esta selección.</p>';
@@ -50,10 +79,15 @@
   const count=groups.reduce((n,g)=>n+g.count,0),mean=count?groups.reduce((n,g)=>n+g.sum,0)/count:null;
   return [['Competiciones con score',groups.length],['Jugadores con score',count],['Score medio',mean]].map(([label,value])=>'<div class="distribution-kpi"><span>'+label+'</span><strong>'+number(value)+'</strong></div>').join('');
  }
- function scatterHTML(result,x,y,{hidden=new Set()}={}){
-  const points=result.points.filter(p=>!hidden.has(p.league));
+ function scatterHTML(result,x,y,{hidden=new Set(),viewport:requested}={}){
+  const view=(node?require('./chart-zoom.js'):root.GradaChartZoom).viewport(requested),points=result.points.filter(p=>!hidden.has(p.league));
   if(!points.length)return '<p class="empty">No hay jugadores visibles con ambos ejes. Muestra alguna liga o prueba otro perfil.</p>';
-  return '<p class="sub">'+points.length+' jugadores visibles · '+result.excluded+' sin ambos ejes. Pulsa un punto para ver su ficha.</p><div class="distribution-chart-frame"><svg class="distribution-scatter" viewBox="0 0 700 460" role="group" aria-label="'+esc(x)+' frente a '+esc(y)+'"><rect x="55" y="50" width="600" height="340" rx="8" class="distribution-plot-bg"/>'+[0,25,50,75,100].map(n=>'<path d="M55 '+(390-n*3.4)+'H655 M'+(55+n*6)+' 50V390" class="distribution-gridline"/><text x="'+(55+n*6)+'" y="411" text-anchor="middle">'+n+'</text><text x="45" y="'+(395-n*3.4)+'" text-anchor="end">'+n+'</text>').join('')+'<text x="355" y="445" text-anchor="middle">'+esc(x)+' · percentil</text><text transform="translate(15 220) rotate(-90)" text-anchor="middle">'+esc(y)+' · percentil</text>'+points.map(p=>{const label=p.name+' · '+p.team+' · '+x+': P'+Math.round(p.x)+' · '+y+': P'+Math.round(p.y)+' · score '+p.score.toFixed(3);return '<circle class="distribution-point" fill="'+color(p.league)+'" cx="'+(55+p.x*6)+'" cy="'+(390-p.y*3.4)+'" r="4.5" tabindex="0" role="button" data-analysis-player="'+esc(p.id)+'" aria-label="'+esc(label)+'"><title>'+esc(label)+'</title></circle>';}).join('')+'</svg></div>';
+  const windowPoints=points.filter(p=>p.x>=view.x0&&p.x<=view.x1&&p.y>=view.y0&&p.y<=view.y1),px=value=>55+(value-view.x0)/(view.x1-view.x0)*600,py=value=>390-(value-view.y0)/(view.y1-view.y0)*340;
+  const ticks=Array.from({length:5},(_,i)=>{const a=view.x0+(view.x1-view.x0)*i/4,b=view.y0+(view.y1-view.y0)*i/4;return '<path d="M55 '+py(b)+'H655 M'+px(a)+' 50V390" class="distribution-gridline"/><text x="'+px(a)+'" y="411" text-anchor="middle">'+number(a)+'</text><text x="45" y="'+(py(b)+5)+'" text-anchor="end">'+number(b)+'</text>';}).join('');
+  const dots=windowPoints.map(p=>{const label=p.name+' · '+p.team+' · '+x+': P'+number(p.x)+' · '+y+': P'+number(p.y)+' · score '+scoreNumber(p.score);return '<circle class="distribution-point" fill="'+color(p.league)+'" cx="'+px(p.x)+'" cy="'+py(p.y)+'" r="4.5" tabindex="0" role="button" data-analysis-player="'+esc(p.id)+'" aria-label="'+esc(label)+'"><title>'+esc(label)+'</title></circle>';}).join('');
+  const listed=[...windowPoints].sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name,'es')).slice(0,50),list=listed.length?'<details class="distribution-window-list"><summary>Ver jugadores de esta ventana · '+listed.length+' de '+windowPoints.length+'</summary><p class="sub">Ordenados por score. Esta lista permite elegir jugadores cuyos puntos coinciden. Acerca más para reducir la selección.</p><div class="tablewrap"><table><thead><tr><th>Score</th><th>Jugador</th><th>Equipo</th><th>'+esc(x)+' · percentil</th><th>'+esc(y)+' · percentil</th></tr></thead><tbody>'+listed.map(p=>'<tr><td>'+scoreNumber(p.score)+'</td><td><button class="namebtn" data-analysis-player="'+esc(p.id)+'">'+esc(p.name)+'</button></td><td>'+esc(p.team)+'</td><td>'+number(p.x)+'</td><td>'+number(p.y)+'</td></tr>').join('')+'</tbody></table></div></details>':'';
+  return '<p class="sub">'+windowPoints.length+' jugadores en esta ventana de '+points.length+' visibles · '+result.excluded+' sin ambos ejes.</p><div class="distribution-chart-frame"><svg class="distribution-scatter" viewBox="0 0 700 460" tabindex="0" role="group" aria-label="'+esc(x)+' frente a '+esc(y)+'; gráfico con zoom" data-x-min="'+view.x0+'" data-x-max="'+view.x1+'" data-y-min="'+view.y0+'" data-y-max="'+view.y1+'"><defs><clipPath id="distribution-scatter-window"><rect x="55" y="50" width="600" height="340"/></clipPath></defs><rect x="55" y="50" width="600" height="340" rx="8" class="distribution-plot-bg"/>'+ticks+'<text x="355" y="445" text-anchor="middle">'+esc(x)+' · percentil</text><text transform="translate(15 220) rotate(-90)" text-anchor="middle">'+esc(y)+' · percentil</text><g clip-path="url(#distribution-scatter-window)">'+dots+'</g></svg></div>'+list;
  }
- const api={profiles,rows,histograms,axes,scatter,histogramHTML,summaryHTML,overviewHTML,scatterHTML};if(node)module.exports=api;else root.GradaDistributions=api;
+
+ const api={profiles,rows,histograms,axes,scatter,legendHTML,histogramHTML,heatmapHTML,teamLinesHTML,summaryHTML,overviewHTML,scatterHTML};if(node)module.exports=api;else root.GradaDistributions=api;
 })(typeof window==='object'?window:globalThis);
