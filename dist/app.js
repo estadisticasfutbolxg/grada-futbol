@@ -30,6 +30,7 @@ const tablePageSize=100;
 let tablePage=0,tableRows=[],tablePageKey='',tableData=null;
 let selectedNation='ESP';const nationCache=new WeakMap();
 let analysisProfile='all',analysisX='goals',analysisY='xa';
+const hiddenDistributionLeagues=new Set();
 let selectedIdeal='leagues',selectedIdealClub='';const idealCache=new WeakMap();
 const leaderMinimums={field:450,saves:180},leaderMinimumEdited=new Set();
 const captureStore=GradaRefresh.captureStore();
@@ -545,8 +546,13 @@ function renderDistributions(){
   const axes=GradaDistributions.axes(scoreModel,analysisProfile),keys=axes.map(a=>a.key);
   if(!keys.includes(analysisX))analysisX=keys[0]||'';if(!keys.includes(analysisY))analysisY=keys.find(k=>k!==analysisX)||analysisX;
   for(const [id,value]of [['#analysis-x',analysisX],['#analysis-y',analysisY]]){$(id).innerHTML=axes.map(a=>'<option value="'+esc(a.key)+'">'+esc(a.label)+'</option>').join('');$(id).value=value;$(id).disabled=!axes.length;}
-  $('#analysis-histograms').innerHTML=GradaDistributions.histogramHTML(GradaDistributions.histograms(scoreModel,analysisProfile));
-  $('#analysis-scatter').innerHTML=GradaDistributions.scatterHTML(GradaDistributions.scatter(scoreModel,analysisProfile,analysisX,analysisY),GradaRadar.axis(analysisX)?.label||'',GradaRadar.axis(analysisY)?.label||'');
+  const groups=GradaDistributions.histograms(scoreModel,analysisProfile),chartOptions={hidden:hiddenDistributionLeagues};
+  $('#analysis-kpis').innerHTML=GradaDistributions.overviewHTML(groups);
+  $('#analysis-histograms').innerHTML=GradaDistributions.histogramHTML(groups,chartOptions);
+  $('#analysis-summary').innerHTML=GradaDistributions.summaryHTML(groups);
+  $('#analysis-scatter').innerHTML=GradaDistributions.scatterHTML(GradaDistributions.scatter(scoreModel,analysisProfile,analysisX,analysisY),GradaRadar.axis(analysisX)?.label||'',GradaRadar.axis(analysisY)?.label||'',chartOptions);
+  $$('[data-distribution-series]').forEach(button=>button.onclick=()=>{const id=button.dataset.distributionSeries;if(hiddenDistributionLeagues.has(id))hiddenDistributionLeagues.delete(id);else hiddenDistributionLeagues.add(id);renderDistributions();$$('[data-distribution-series]').find(b=>b.dataset.distributionSeries===id)?.focus();});
+  $$('[data-distribution-reset]').forEach(button=>button.onclick=()=>{hiddenDistributionLeagues.clear();renderDistributions();$$('[data-distribution-series]')[0]?.focus();});
   $$('[data-analysis-player]').forEach(point=>{point.onclick=()=>detail(point.dataset.analysisPlayer,false);point.onkeydown=event=>{if(['Enter',' '].includes(event.key)){event.preventDefault();point.onclick();}};});
 }
 function navigate(v,scroll=true,preserveSort=false){
