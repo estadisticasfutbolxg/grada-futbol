@@ -1,6 +1,15 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),{harness}=require('./helpers/app-harness.cjs'),{fixture}=require('./helpers/explore.cjs');
 function loaded(){const h=harness(),input=fixture();h.run("data=input;loaded=true;view='players';datasets.set('laliga',{combined:input});updateRadarProfiles();renderClubOptions();renderTable();",{input});return h;}
+test('comparison options sort Spanish names alphabetically without changing choices or source order',()=>{
+ const h=loaded();h.run("data.players[0].name='Zeta';data.players[1].name='Álvaro';data.players[2].name='Ana';choices=[data.players[0].id,data.players[2].id];renderCompare()");
+ const before=h.run('data.players.map(p=>p.id).join()'),selected=h.run('choices.join()'),options=[...h.node('#comparegrid').innerHTML.matchAll(/<option[^>]*>(.*?)<\/option>/g)].map(m=>m[1]);assert(options.indexOf('Álvaro · One')<options.indexOf('Ana · One'));assert(options.indexOf('Ana · One')<options.indexOf('Zeta · One'));assert.equal(h.run('choices.join()'),selected);assert.equal(h.run('data.players.map(p=>p.id).join()'),before);
+});
+test('team ranking detail shows exactly its line contributors and opens their canonical player detail',()=>{
+ const h=loaded();h.node('#detail').showModal=()=>{h.node('#detail').open=true;};h.run("openRanking('TEAM_STRIKERS','1')");
+ const html=h.node('#detailbody').innerHTML,ids=[...html.matchAll(/data-squad-player="([^"]+)"/g)].map(m=>m[1]);assert.deepEqual(ids,['DEL0','DEL1','DEL2','DEL3']);assert(html.includes('Jugadores que forman este score'));assert(!ids.some(id=>id.startsWith('POR')));assert(html.includes('Peso'));
+ h.queryAll('[data-squad-player]')[0].onclick();assert(h.node('#detailbody').innerHTML.includes('DEL0'));assert(h.node('#detail').open);
+});
 test('large tables page the globally sorted and filtered results without changing scores or losing players',()=>{
  const h=loaded(),input=fixture(),sample=input.players.find(p=>p.pos==='DEL');input.players=Array.from({length:245},(_,i)=>({...sample,id:'page-'+i,name:'Player '+String(i).padStart(3,'0'),goals:i}));
  h.run("data=input;datasets.set('laliga',{combined:input});sort='goals';direction=-1;updateRadarProfiles();renderTable();",{input});

@@ -4,7 +4,7 @@ const leagues=require('../dist/leagues'),{harness}=require('./helpers/app-harnes
 function snapshot(id){const d=fixture(),l=leagues.get(id);Object.assign(d.metadata,{league_key:id,competition:l.name,primary_source:'FotMob',source:'FotMob + ESPN',sources:{FotMob:{imported_at:d.metadata.imported_at},ESPN:{imported_at:d.metadata.imported_at}}});return d;}
 function setup(ids=leagues.list().map(l=>l.id)){
  const h=harness(),calls=[],seen=[];
- h.context.GradaIdeal={
+ h.context.GradaIdeal={clubs:()=>[],
   build(model,{datasets}){
    calls.push({model,datasets});
    const domestic=leagues.members('leagues'),available=new Set(datasets.map(d=>d.metadata.league_key));
@@ -31,6 +31,11 @@ test('ideal view exposes partial league coverage and refreshes its cache after s
  h.run("selectedIdeal='portugal';datasets.set('laliga',{combined:next});activateLeague('leagues')",{next:snapshot('laliga')});
  assert.equal(calls.length,2);assert.equal(h.run('selectedIdeal'),'portugal');assert.equal(h.run('view'),'ideal');
  h.run("selectedIdeal='unregistered';renderIdeal()");assert.equal(h.run('selectedIdeal'),'leagues');assert.equal(calls.length,2);
+});
+test('second selector opens a club XI, keeps the league ranking and resets when its league changes',()=>{
+ const {h,calls,seen}=setup();h.context.GradaIdeal.clubs=(model,league)=>league==='portugal'?[]:[{id:'laliga:club',name:'Águilas',league:'LaLiga'}];h.context.GradaIdeal.club=(model,id)=>({id,name:'Águilas'});
+ h.run("navigate('ideal',false)");assert.equal(h.node('#ideal-club').options.length,2);h.node('#ideal-club').value='laliga:club';h.node('#ideal-club').onchange();assert.equal(seen.at(-1),'laliga:club');assert.equal(h.run('selectedIdeal'),'leagues');assert.equal(calls.length,1);
+ h.node('#ideal-select').value='portugal';h.node('#ideal-select').onchange();assert.equal(h.run('selectedIdealClub'),'');assert.equal(seen.at(-1),'portugal');assert(h.node('#ideal-club').disabled);
 });
 test('ideal entrypoint has its own selector and loads after the shared formation renderer',()=>{
  const html=fs.readFileSync(path.join(__dirname,'../dist/index.html'),'utf8');

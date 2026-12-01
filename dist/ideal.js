@@ -7,6 +7,7 @@
  const fmt=value=>Number.isFinite(value)?new Intl.NumberFormat('es-ES',{minimumFractionDigits:3,maximumFractionDigits:3}).format(value):'—';
  const method='league_ideal_xi_canonical_mean_v1';
  const knownPosition=pos=>Object.hasOwn(nations.positions,pos);
+ const clubCache=new WeakMap(),alphabet=new Intl.Collator('es',{sensitivity:'base',numeric:true});
  const sourceOrder=(a,b)=>(Number.isFinite(b.player.minutes)?b.player.minutes:-1)-(Number.isFinite(a.player.minutes)?a.player.minutes:-1)||a.player.league_key.localeCompare(b.player.league_key)||String(a.player.id).localeCompare(String(b.player.id));
  function unique(rows){const people=new Map();for(const row of rows){if(!people.has(row.person))people.set(row.person,[]);people.get(row.person).push(row);}return [...people.values()].map(entries=>[...entries].sort(sourceOrder)[0]);}
  function summary(group){
@@ -43,7 +44,14 @@
   const people=unique(rows),global=summary({id:scope.id,name:'Todas las ligas',available:byLeague.size>0,players:people}),groups=[global,...scope.leagueIds.map(id=>summary({id,name:leagues.get(id).name,available:byLeague.has(id),players:leagueRows.get(id)||[]}))];
   return {method,groups,data:{...input,teams},coverage:{records,people:people.length,eligible:global.eligible,availableLeagues:byLeague.size,expectedLeagues:scope.leagueIds.length,duplicateRecords:rows.length-people.length,conflicts:conflicts.size,unknownIdentity,unlinked,complete:groups.slice(1).filter(g=>g.complete).length}};
  }
- function options(model,selected){return model.groups.map(group=>'<option value="'+esc(group.id)+'"'+(group.id===selected?' selected':'')+'>'+esc(group.name)+(group.available?group.complete?'':' · XI incompleto':' · sin cargar')+'</option>').join('');}
+ function clubs(model,league='leagues'){return model.data.teams.filter(t=>league==='leagues'||t.league_key===league).sort((a,b)=>alphabet.compare(a.name,b.name)||alphabet.compare(a.league||'',b.league||'')||alphabet.compare(a.id,b.id));}
+ function club(model,id){
+  const team=model.data.teams.find(t=>t.id===id);if(!team)return null;
+  if(!clubCache.has(model))clubCache.set(model,new Map());const cache=clubCache.get(model);
+  if(!cache.has(id)){const group=model.groups.find(g=>g.id===team.league_key);cache.set(id,summary({id,name:team.name,club:true,league:team.league_key,available:!!group?.available,players:(group?.players||[]).filter(p=>p.player.team_id===id)}));}
+  return cache.get(id);
+ }
+ function options(model,selected){return [...model.groups].sort((a,b)=>a.id==='leagues'?-1:b.id==='leagues'?1:alphabet.compare(a.name,b.name)).map(group=>'<option value="'+esc(group.id)+'"'+(group.id===selected?' selected':'')+'>'+esc(group.name)+(group.available?group.complete?'':' · XI incompleto':' · sin cargar')+'</option>').join('');}
  function ranking(model,{selected=null}={}){
   const global=model.groups.find(g=>g.id==='leagues'),rows=model.groups.filter(g=>g.id!=='leagues').sort((a,b)=>(b.score??-1)-(a.score??-1)||a.name.localeCompare(b.name,'es'));
   if(global)rows.unshift(global);
@@ -53,7 +61,7 @@
   if(!group)return '<p class="empty">No hay competición seleccionada.</p>';
   const global=group.id==='leagues',coverage=model.coverage;
   const note=global&&coverage.availableLeagues<coverage.expectedLeagues?'<p class="nation-warning">Ámbito parcial: '+coverage.availableLeagues+'/'+coverage.expectedLeagues+' ligas cargadas. El once global puede cambiar al recuperar las pendientes.</p>':!group.available?'<p class="nation-warning">Esta liga todavía no se ha cargado. Reintenta las competiciones pendientes para incluir sus jugadores.</p>':'';
-  return note+nations.lineup(group,model,{title:group.name,league:global?null:group.id,scopeLabel:'este once',contextNote:'Candidatos de primeras divisiones, sin exigir nacionalidad. El score es el canónico de temporada con todas las competiciones disponibles del jugador; los torneos no añaden candidatos ajenos a estas ligas. No se ajusta la dificultad entre ligas ni se predice un resultado de partido.'});
+  return note+nations.lineup(group,model,{title:group.name,league:group.club?null:global?null:group.id,scopeLabel:'este once',contextNote:group.club?'Solo jugadores de este equipo en la liga. Cada uno mantiene su score de toda la temporada.':'Jugadores de las ligas cargadas. Cada uno mantiene su score de toda la temporada, incluidos los torneos. No se ajusta la dificultad entre ligas.'});
  }
- const api={method,build,options,ranking,lineup};if(node)module.exports=api;else root.GradaIdeal=api;
+ const api={method,build,clubs,club,options,ranking,lineup};if(node)module.exports=api;else root.GradaIdeal=api;
 })(typeof window==='object'?window:globalThis);

@@ -1,6 +1,6 @@
 # Onces ideales de ligas
 
-La sección **Onces ideales** propone el mejor encaje por score para cada una de las quince primeras divisiones configuradas y uno global de todas esas ligas. No representa al mejor club real: mezcla jugadores de distintos clubes en un once teórico. No exige nacionalidad publicada. Los tres torneos UEFA no aportan candidatos exclusivos, pero el score individual sigue usando la temporada completa disponible con torneos, igual que en Selecciones.
+La sección **Onces ideales** propone el mejor encaje por score para cada una de las quince primeras divisiones configuradas y uno global de todas esas ligas. El primer selector permite mezclar clubes para un once de liga o global. El segundo limita los candidatos a un equipo concreto. No exige nacionalidad publicada. Los tres torneos UEFA no aportan candidatos exclusivos, pero el score individual sigue usando la temporada completa disponible con torneos, igual que en Selecciones.
 
 ## Modelo común
 
@@ -25,3 +25,11 @@ No se añaden suplentes ni se consideran lesiones, sanciones, química entre jug
 ## Reproducción
 
 El módulo `dist/ideal.js` adapta las candidaturas y reutiliza el asignador de `dist/formations.js` y el dibujo compartido de `dist/nations.js`. La interfaz vive en `dist/app.js`; el build incluye el módulo después de Nations. Pruebas de identidad, puestos, ámbitos, medias y navegación en `tests/ideal.test.cjs` y `tests/ideal-view.test.cjs`. El enlace de la sección es `?vista=ideal`; `once=laliga` selecciona una liga y `once=leagues` el global.
+
+## Once de un equipo
+
+El selector **Equipo** lista alfabéticamente los clubes de la liga elegida; en el ámbito global muestra todos los clubes cargados y su liga. La opción inicial mantiene el once de liga/global. Cambiar de liga limpia la selección de equipo.
+
+`ideal.clubs` conserva IDs de equipo y liga de las capturas domésticas. `ideal.club` filtra candidatos por ese ID exacto, reutiliza las siete formaciones y conserva scores/perfiles/minutos canónicos. No toma jugadores de otros clubes para completar huecos ni cambia referencia o ponderación. Sin once completo declara los puestos ausentes y deja score desconocido. El cálculo se hace al seleccionar un club y se guarda por identidad del modelo/club; actualizar capturas invalida la caché. Los rankings de liga se mantienen al consultar un club.
+
+Selectores de ligas, clubes y jugadores ordenados en español, ignorando diferencias de mayúsculas/acentos, con desempates estables. El orden de opciones no cambia la selección vigente ni muta los datos.
