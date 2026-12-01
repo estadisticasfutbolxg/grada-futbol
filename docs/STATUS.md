@@ -1,5 +1,15 @@
 # Estado comprobado de GRADA
 
+## Onces de club, distribuciones y jugadores de rankings · publicación privada verificada · 1 de diciembre de 2026
+
+Selectores del comparador, equipos y ligas de onces ordenados alfabéticamente en español. Segundo selector **Equipo** en Onces ideales: candidatos de ese club por ID, siete formaciones, mismo score canónico y media simple, cálculo bajo demanda con caché. Los huecos se mantienen pendientes. Al pulsar un equipo desde un ranking se muestran los jugadores que forman exactamente su score de línea/general, con score, minutos, peso y acceso a la ficha. Textos visibles más sencillos y detalles técnicos desplegables. [Onces](IDEAL.md).
+
+Nueva sección **Distribuciones**: histogramas de scores por competición con frecuencias relativas, recuento y media; nube de jugadores con dos ejes elegibles, perfil y ligas del selector general. Se usan percentiles existentes del modelo, sin nuevas estimaciones. Clic/Enter/Espacio abren ficha; ceros incluidos y ausentes excluidos con recuento. SVG local sin dependencias ni peticiones adicionales. [Definición](DISTRIBUTIONS.md).
+
+48 archivos Node y28 pruebas Python, ESLint/Ruff, documentación y diff correctos. Cuatro arranques VM/DOM del Worker exacto verifican clubes, histogramas y navegación con referencia6.766/4.234scores y fallo de fuente17/18. Sin QA visual ni revisión humana independiente. No hay jugadores/partidos descargados ni cambios de capturas, fechas, bases, scores, pesos o fórmulas.
+
+[PR #93](https://github.com/estadisticasfutbolxg/grada-futbol/pull/93) integrado con CI correcto. **v49**, fuente `b7931f20418337269f12c02ccda99d8a2fb38bad`, despliegue `appgdep_6b0eb8ad6a1481918479e76475de1583` succeeded; Worker SHA256 `8f7398c900aeb3e6a94b8116f94ff0a4dbc72f819f3cbe5149b7f72a7a35c726`. HTTP publicado: bundle exacto gzip111.409bytes, nuevos contenedores/funciones,36capturas y cuatro informes intactos,42rutas retiradas400/404 y actualización sin identidad401. Solo propietario, política revisión3 y runtime revisión1 conservados. [Tarea](../loop/tasks/20261201-codex-explore-clubs-distributions.md).
+
 ## Scores ausentes corregidos y cobertura en portada · publicación privada verificada · 28 de noviembre de 2026
 
 Se conserva la conversión publicada con su propia muestra cuando recuperar recuentos antiguos impediría derivarla. Al sumar competiciones, un cociente sin minutos fiables ya no borra un porcentaje parcial válido. Dos etiquetas FotMob adicionales y la tasa de tiros a puerta publicada se reconocen en fichas verificadas. Modelo v12 para identificar el manejo de muestras; pesos, fórmulas y mínimos intactos. Diez scores recuperados en las capturas publicadas, ninguno perdido:4.224→4.234. Reproducción offline con capturas reales del refresco:68 recuperados, incluido Camello; no es una nueva importación. [Diagnóstico y pruebas](../loop/tasks/20261127-codex-camello-derived-samples.md).
