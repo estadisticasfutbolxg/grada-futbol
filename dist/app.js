@@ -31,6 +31,7 @@ let tablePage=0,tableRows=[],tablePageKey='',tableData=null;
 let selectedNation='ESP';const nationCache=new WeakMap();
 let analysisProfile='all',analysisX='goals',analysisY='xa';
 const hiddenDistributionLeagues=new Set();
+let scatterZoom=null,scatterViewport={x0:0,x1:100,y0:0,y1:100},scatterViewportContext=[];
 let selectedIdeal='leagues',selectedIdealClub='';const idealCache=new WeakMap();
 const leaderMinimums={field:450,saves:180},leaderMinimumEdited=new Set();
 const captureStore=GradaRefresh.captureStore();
@@ -548,14 +549,27 @@ function renderDistributions(){
   for(const [id,value]of [['#analysis-x',analysisX],['#analysis-y',analysisY]]){$(id).innerHTML=axes.map(a=>'<option value="'+esc(a.key)+'">'+esc(a.label)+'</option>').join('');$(id).value=value;$(id).disabled=!axes.length;}
   const groups=GradaDistributions.histograms(scoreModel,analysisProfile),chartOptions={hidden:hiddenDistributionLeagues};
   $('#analysis-kpis').innerHTML=GradaDistributions.overviewHTML(groups);
-  $('#analysis-histograms').innerHTML=GradaDistributions.histogramHTML(groups,chartOptions);
+  $('#analysis-legend').innerHTML=GradaDistributions.legendHTML(groups,chartOptions);
+  $('#analysis-histograms').innerHTML=GradaDistributions.histogramHTML(groups,{...chartOptions,legend:false});
+  $('#analysis-heatmap').innerHTML=GradaDistributions.heatmapHTML(groups,chartOptions);
+  $('#analysis-team-lines').innerHTML=GradaDistributions.teamLinesHTML(scoreModel,chartOptions);
   $('#analysis-summary').innerHTML=GradaDistributions.summaryHTML(groups);
-  $('#analysis-scatter').innerHTML=GradaDistributions.scatterHTML(GradaDistributions.scatter(scoreModel,analysisProfile,analysisX,analysisY),GradaRadar.axis(analysisX)?.label||'',GradaRadar.axis(analysisY)?.label||'',chartOptions);
+  const context=[scoreModel,analysisProfile,analysisX,analysisY];
+  if(context.some((value,i)=>value!==scatterViewportContext[i]))scatterViewport={x0:0,x1:100,y0:0,y1:100};
+  scatterViewportContext=context;scatterZoom?.destroy();
+  const points=GradaDistributions.scatter(scoreModel,analysisProfile,analysisX,analysisY),x=GradaRadar.axis(analysisX)?.label||'',y=GradaRadar.axis(analysisY)?.label||'',container=$('#analysis-scatter');
+  const draw=viewport=>{
+    scatterViewport=viewport;
+    const zoom=100/(viewport.x1-viewport.x0),disabled=points.points.some(p=>!hiddenDistributionLeagues.has(p.league))?'':' disabled';
+    container.innerHTML='<div class="chart-zoom-controls" role="group" aria-label="Zoom del gráfico"><button type="button" data-chart-zoom="in" aria-label="Acercar gráfico"'+disabled+'>+ Acercar</button><button type="button" data-chart-zoom="out" aria-label="Alejar gráfico"'+disabled+'>− Alejar</button><button type="button" data-chart-zoom="reset"'+disabled+'>Restablecer</button><span role="status">Zoom ×'+new Intl.NumberFormat('es-ES',{maximumFractionDigits:1}).format(zoom)+' · X '+seasonValue(viewport.x0)+'–'+seasonValue(viewport.x1)+' · Y '+seasonValue(viewport.y0)+'–'+seasonValue(viewport.y1)+'</span></div>'+GradaDistributions.scatterHTML(points,x,y,{...chartOptions,viewport})+'<p class="sub chart-zoom-help">Arrastra para moverte. Acerca con los botones, dos dedos o Ctrl + rueda. Con el gráfico enfocado: +, −, flechas y 0 para restablecer. Pulsa un punto sin arrastrar para ver al jugador.</p>';
+  };
+  draw(scatterViewport);scatterZoom=GradaChartZoom.bind(container,{view:scatterViewport,onChange:draw,onSelect:id=>detail(id,false)});
   $$('[data-distribution-series]').forEach(button=>button.onclick=()=>{const id=button.dataset.distributionSeries;if(hiddenDistributionLeagues.has(id))hiddenDistributionLeagues.delete(id);else hiddenDistributionLeagues.add(id);renderDistributions();$$('[data-distribution-series]').find(b=>b.dataset.distributionSeries===id)?.focus();});
   $$('[data-distribution-reset]').forEach(button=>button.onclick=()=>{hiddenDistributionLeagues.clear();renderDistributions();$$('[data-distribution-series]')[0]?.focus();});
-  $$('[data-analysis-player]').forEach(point=>{point.onclick=()=>detail(point.dataset.analysisPlayer,false);point.onkeydown=event=>{if(['Enter',' '].includes(event.key)){event.preventDefault();point.onclick();}};});
+  $$('[data-analysis-team]').forEach(button=>button.onclick=()=>detail(button.dataset.analysisTeam,true));
 }
 function navigate(v,scroll=true,preserveSort=false){
+  if(v!=='distributions'){scatterZoom?.destroy();scatterZoom=null;}
   if(v==='fantasy'&&currentLeague!=='laliga'){view=v;activateLeague('laliga');if(scroll)window.scrollTo({top:0,behavior:'smooth'});return;}
   if(['nations','ideal'].includes(v)&&currentLeague!=='leagues'){view=v;activateLeague('leagues');if(scroll)window.scrollTo({top:0,behavior:'smooth'});return;}
   if(['players','overview'].includes(v)&&view!==v&&!activeLeaderKey&&!preserveSort){sort='radarArea';direction=-1;}
@@ -880,6 +894,7 @@ async function start(){
     else if(summary)$('#refresh-status').textContent=summary;
     if(loaded&&publishedCapture)$('#refresh-status').textContent+=' Estás viendo las capturas de esta publicación. Tus datos guardados se conservan; recargar sin «datos=publicados» vuelve a usarlos.';
     if(!(await cleaned))$('#refresh-status').textContent+=' No se pudieron eliminar algunos datos guardados de ligas retiradas en este navegador.';
+    if(loaded&&initialQuery.get('vista')==='distributions'){navigate('distributions',false);return;}
     if(loaded&&initialQuery.get('vista')==='fantasy'){navigate('fantasy',false);return;}
     if(loaded&&initialQuery.get('vista')==='ideal'){selectedIdeal=initialQuery.get('once')||'leagues';navigate('ideal',false);return;}
     if(loaded&&initialQuery.get('vista')==='selecciones'){selectedNation=initialQuery.get('pais')||selectedNation;navigate('nations',false);return;}
