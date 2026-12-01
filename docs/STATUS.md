@@ -1,5 +1,13 @@
 # Estado comprobado de GRADA
 
+## Distribuciones en un gráfico común y más columnas · publicación privada verificada · 1 de diciembre de 2026
+
+Las distribuciones seleccionadas comparten un gráfico de frecuencias relativas con diez intervalos y ejes comunes de score0–1 y porcentaje. La leyenda permite ocultar/mostrar ligas en ambos gráficos, conservando escala, foco y resúmenes. Colores coherentes por competición en líneas, puntos y tabla. Tarjetas en tres columnas, gráficos en paralelo en escritorio ancho, controles claros y adaptación móvil. Tabla de nueve columnas: competición, jugadores, media, mediana, P25/P75/P90 y mínimo/máximo, con cuantiles sobre scores originales y no sobre los tramos. [Definición](DISTRIBUTIONS.md).
+
+48 archivos Node, 28 pruebas Python en CI, ESLint/Ruff y documentación correctos. Comparación de poblaciones desiguales, límites/cero/uno, cuantiles individuales, leyenda/foco, escala fija y fichas verificados. Cuatro arranques VM/DOM y un arranque final tras ajuste CSS; inspección estática de los dos SVG con datos reales, sin QA de navegador/layout. Referencia de 6.766 jugadores y 4.234 scores intacta. Ningún jugador/partido descargado ni captura/base/fecha/peso/score modificado.
+
+[PR #95](https://github.com/estadisticasfutbolxg/grada-futbol/pull/95) integrado con CI correcto. **v50**, fuente `3944ed3f3f93d0cdeaf2c2df485f2398178b935c`, despliegue `appgdep_6b0ec2b88ae08191bc1562819310fc50` succeeded; Worker SHA256 `286250bf51558f454c82cd5327dc12958207fbb41260a5cea957fbc3738cfb84`. HTTP publicado: HTML/bundle/CSS exactos, bundle gzip112.943bytes, cuatro informes/36capturas intactos,42rutas retiradas400/404 y actualización sin identidad401. Solo propietario, política revisión3 y runtime revisión1 conservados. [Tarea](../loop/tasks/20261201-codex-comparable-distributions.md).
+
 ## Onces de club, distribuciones y jugadores de rankings · publicación privada verificada · 1 de diciembre de 2026
 
 Selectores del comparador, equipos y ligas de onces ordenados alfabéticamente en español. Segundo selector **Equipo** en Onces ideales: candidatos de ese club por ID, siete formaciones, mismo score canónico y media simple, cálculo bajo demanda con caché. Los huecos se mantienen pendientes. Al pulsar un equipo desde un ranking se muestran los jugadores que forman exactamente su score de línea/general, con score, minutos, peso y acceso a la ficha. Textos visibles más sencillos y detalles técnicos desplegables. [Onces](IDEAL.md).
