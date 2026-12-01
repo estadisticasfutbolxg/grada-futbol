@@ -1,5 +1,15 @@
 # Estado comprobado de GRADA
 
+## Zoom y nuevas vistas de ligas/equipos · publicación privada verificada · 1 de diciembre de 2026
+
+El explorador de dos ejes incorpora zoom hasta20×, botones, Ctrl/Meta+rueda, arrastre, pinch, teclado y reset. Ejes y ventana se actualizan con recorte, sin ampliar textos/puntos ni cambiar cifras. Lista de hasta50jugadores de la ventana para seleccionar puntos coincidentes. Eventos/foco/captura se conservan al redibujar y se limpian al navegar; un arrastre no abre fichas por accidente. El scatter cabe en móvil y ofrece rangos legibles fuera del SVG.
+
+Las distribuciones se comparan por filas con mediana, banda centralP25–P75 y min/max, sin curvas superpuestas. Un mapa de porcentajes por tramos permite comparar concentraciones y otro de los20equipos con score general y mínimo5PJ muestra portería/defensa/mediocampo/delantera con el modelo y coberturas existentes. Clic en equipo abre ficha. El filtro de perfil no altera líneas completas de equipos. Nombres de ligas duplicados diferenciados por país, contraste revisado. [Definición](DISTRIBUTIONS.md).
+
+50 archivos Node y28 pruebas Python, ESLint/Ruff, documentación y revisión técnica cruzada correctos. Cuatro arranques VM/DOM del artefacto exacto, referencia6.766/4.234scores y fallo17/18. Inspección estática de gráficos con datos reales; sin QA en navegador/layout ni dispositivo táctil real. Sin nuevas descargas de jugadores/partidos ni cambios de estadísticas, bases, fuentes, pesos o scores.
+
+[PR #97](https://github.com/estadisticasfutbolxg/grada-futbol/pull/97) integrado con CI correcto. **v51**, fuente `251f30cfaac9092f76687bb05942b967c5314cf2`, despliegue `appgdep_6b0f2d6c2c94819185b799d11d474986` succeeded; Worker SHA256 `b3889830fd0f67ceb7c837d0a48bfee4fdeb7e19d7011e7ead7cf510df1185ae`. HTTP: HTML/bundle/CSS exactos, bundle gzip118.285bytes,36capturas y cuatro informes intactos,42rutas retiradas400/404, actualización sin identidad401. Solo propietario, política revisión3 y entorno revisión1 conservados. [Tarea](../loop/tasks/20261201-codex-exploration-zoom-views.md).
+
 ## Distribuciones en un gráfico común y más columnas · publicación privada verificada · 1 de diciembre de 2026
 
 Las distribuciones seleccionadas comparten un gráfico de frecuencias relativas con diez intervalos y ejes comunes de score0–1 y porcentaje. La leyenda permite ocultar/mostrar ligas en ambos gráficos, conservando escala, foco y resúmenes. Colores coherentes por competición en líneas, puntos y tabla. Tarjetas en tres columnas, gráficos en paralelo en escritorio ancho, controles claros y adaptación móvil. Tabla de nueve columnas: competición, jugadores, media, mediana, P25/P75/P90 y mínimo/máximo, con cuantiles sobre scores originales y no sobre los tramos. [Definición](DISTRIBUTIONS.md).
