@@ -15,7 +15,7 @@ function fixture(){
 }
 test('domestic and global XI use identical canonical scores, equal player weights and seven coherent formations without nationality',()=>{
  const f=fixture(),before=JSON.stringify([f.model.data,f.datasets]),result=ideal.build(f.model,{datasets:f.datasets}),global=result.groups[0],league=result.groups.find(g=>g.id==='laliga');
- assert.equal(result.groups.length,16);assert.equal(global.id,'leagues');assert.equal(result.coverage.availableLeagues,1);assert.equal(result.coverage.expectedLeagues,15);assert(global.complete);assert.equal(global.selected,11);assert.equal(global.formation,'4-3-3');assert.equal(global.alternatives.length,7);
+ assert.equal(result.groups.length,15);assert.equal(global.id,'leagues');assert.equal(result.coverage.availableLeagues,1);assert.equal(result.coverage.expectedLeagues,14);assert(global.complete);assert.equal(global.selected,11);assert.equal(global.formation,'4-3-3');assert.equal(global.alternatives.length,7);
  assert.equal(new Set(global.slots.map(s=>s.candidate.person)).size,11);assert(Math.abs(global.score-f.rows.reduce((n,r)=>n+r.score,0)/11)<1e-12);assert.equal(league.score,global.score);
  assert(Math.abs(global.score-f.rows.reduce((n,r)=>n+r.score*r.player.minutes,0)/f.rows.reduce((n,r)=>n+r.player.minutes,0))>0.01);
  for(const s of global.slots){assert(formations.evidence(s.candidate,s.role));const p=f.canonical.find(p=>p.id===s.candidate.player.id);assert.equal(s.candidate.score,f.model.players.get(p).score);}

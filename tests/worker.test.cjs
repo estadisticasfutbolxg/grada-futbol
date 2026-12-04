@@ -16,14 +16,15 @@ test('refresh routes constrain method, origin, provider, league and roster befor
  for(const [path,status,extra] of [['/api/source/fotmob?league=all',400],['/api/source/fotmob?league=laliga&url=https://example.com',400],['/api/source/understat?league=serie-a',400],['/api/source/fotmob?league=laliga',405,{method:'POST'}],['/api/source/fotmob?league=laliga',403,{headers:{Origin:'https://other.test'}}],['/api/player/fotmob?league=laliga&player=999',400]])assert.equal((await app.handle(new Request(base+path,{...extra,headers:{...headers,...extra?.headers}}),{},options)).status,status);
  assert.equal(calls,0);
 });
-test('retired divisions cannot refresh or reappear through old capture caches',async()=>{
+test('retired competitions cannot refresh or reappear through old capture caches',async()=>{
  const {env,headers}=await access(),store=cache(),base='https://retired-leagues.test';let calls=0;
  const options={env,cache:store,fetcher:async()=>{calls++;throw Error('Retired leagues must not fetch');}};
- for(const id of ['championship','bundesliga-2','ligue-2','serie-b','laliga-2','league-one','league-two'])for(const source of ['fotmob','espn']){
+ for(const id of ['championship','bundesliga-2','ligue-2','serie-b','laliga-2','league-one','league-two','a-league'])for(const source of ['fotmob','espn']){
   await store.put(app.apiKey(base,source,id),new Response(JSON.stringify({retired:true})));
   assert.equal((await app.handle(new Request(base+'/api/source/'+source+'?league='+id,{headers}),{},options)).status,400);
   assert.equal((await app.handle(new Request(base+'/downloads/'+source+'-'+id+'-2026-27.json'),{},options)).status,404);
  }
+ for(const path of ['/api/player/fotmob?league=a-league&player=1','/api/players/fotmob?league=a-league&players=1'])assert.equal((await app.handle(new Request(base+path,{headers}),{},options)).status,400);
  assert.equal(calls,0);
 });
 test('decoded season captures are shared during concurrent reads and evicted as more leagues load',async()=>{

@@ -15,6 +15,7 @@
   }
   function members(id,leagueIds=[]){const scope=group(id,leagueIds);if(!scope)throw new Error('Grupo de ligas no admitido.');return catalog.filter(l=>scope.leagueIds.includes(l.id));}
   function validLevel(row){
+    if(row.id==='a-league')return false;
     const cups={'champions-league':[42,'uefa.champions',8],'europa-league':[73,'uefa.europa',8],'conference-league':[10216,'uefa.europa.conf',6]};
     if(row.kind==='tournament'){const config=cups[row.id];return !!config&&row.fotmobId===config[0]&&row.espn===config[1]&&row.maxTeamMatches===config[2]&&row.teams===36&&row.calendarPhase==='regular';}
     return row.kind===undefined&&row.division===1&&/^[a-z]{3}\.1$/.test(row.espn);
