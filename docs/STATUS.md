@@ -1,5 +1,15 @@
 # Estado comprobado de GRADA
 
+## Puesto en liga en equipos y portada sin gráfico goles/xG · publicación privada verificada · 4 de diciembre de 2026
+
+Las tablas y rankings de equipos incorporan **Puesto en liga**, separado del número de orden GRADA, con el score primero. Orden ascendente al pulsar la columna, ordinal y fuente/fecha propios; también aparece en los resúmenes de portada y fichas. Al incluir torneos se conserva la liga doméstica. Los 236 clubes de las 14 ligas tienen puesto; 38 exclusivos de UEFA mantienen `—`. Se retiran el gráfico acumulado de goles frente a xG, su renderer y estilos exclusivos. [Contrato y reproducción](STANDINGS.md).
+
+Captura independiente: 14 tablas ESPN con 236 clubes, sin errores, del 4 de diciembre a las 13:53:32–34 UTC (14:53 Madrid). Unión por IDs previamente verificados; sin descargar jugadores ni partidos individuales. Importadores ESPN/FotMob preservan el puesto para futuros refrescos. Las 74 salidas originales de downloads, incluidas las 17 SQLite, conservan sus hashes. Comparación de 8.072 scores guardados: cero diferencias, con 4.110 scores canónicos válidos; sin cambios de pesos o fórmulas.
+
+52 archivos Node, también sin el catálogo generado como en CI; 28 pruebas Python, ESLint/Ruff, documentación y diff correctos. Siete pruebas de dominio y cuatro de interfaz; revisión técnica cruzada sin bloqueantes. Dos arranques VM/DOM del Worker final exacto, normal 17/17 y fallo 16/17, con las 14 vistas domésticas verificadas; otros cuatro del build anterior completos. Sin QA visual disponible. [Evidencia](../loop/tasks/20261204-codex-team-league-position.md).
+
+[PR #101](https://github.com/estadisticasfutbolxg/grada-futbol/pull/101) integrado con CI correcto. **v53**, fuente `a4fdcab3123d5e85f8c1d41893657118629c6e27`, despliegue `appgdep_6b12c87a041c819192318c680f2838d6` succeeded; Worker SHA256 `0e3084002e87a9ce7d053ab97ca1bc2f1ccbaa2f6ffe6b344176f1121218e145`. HTTP: HTML/bundle/CSS y catálogo exactos, 34 capturas y cuatro informes intactos, 48 rutas retiradas 400/404 y actualización sin identidad 401. Solo propietario, política revisión 3 y entorno revisión 1 conservados.
+
 ## A-League retirada de aplicación y bases · publicación privada verificada · 4 de diciembre de 2026
 
 Catálogo de **14 primeras divisiones y tres torneos UEFA**. Australia queda fuera de vistas, filtros, candidatos, referencia de score y actualización; un catálogo antiguo no reactiva su ID. La purga del navegador retira IndexedDB/legacyESPN e historial al recargar. Se conservan jugadores y nacionalidades australianas de otras ligas y Europa League. [Ámbito vigente](LEAGUES.md).
