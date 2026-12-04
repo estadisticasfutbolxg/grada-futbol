@@ -112,3 +112,5 @@ Las 15 bases SQLite FotMob ocupan **82.546.688 bytes sin comprimir (82,5 MB)** y
 ## Retirada de Australia · 4 de diciembre de 2026
 
 La A-League (`a-league`, ESPN `aus.1`) queda fuera del catálogo, referencias de score, selecciones, onces, filtros y consultas. Se eliminan sus JSON, SQLite y cachés gestionadas; los combinados restantes se regeneran sin muestras australianas. Las cachés del navegador se purgan al cargar la nueva versión. Un catálogo antiguo no puede reactivar este ID. Europa League permanece activa: su ID es distinto. Se conservan nacionalidades australianas y jugadores con datos propios de otras ligas.
+
+En una copia local que aún conserve esos datos, `python scripts/prune_inactive_data.py` muestra el plan y `python scripts/prune_inactive_data.py --apply` elimina los artefactos retirados. La limpieza completa de escudos requiere las capturas válidas de las competiciones activas; para limpiar solo archivos de datos puede usarse `--sources-only`. No se deben borrar nombres por la subcadena `a-league`, porque también aparece en `europa-league`.

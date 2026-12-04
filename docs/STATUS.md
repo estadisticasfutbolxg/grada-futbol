@@ -1,5 +1,15 @@
 # Estado comprobado de GRADA
 
+## A-League retirada de aplicación y bases · publicación privada verificada · 4 de diciembre de 2026
+
+Catálogo de **14 primeras divisiones y tres torneos UEFA**. Australia queda fuera de vistas, filtros, candidatos, referencia de score y actualización; un catálogo antiguo no reactiva su ID. La purga del navegador retira IndexedDB/legacyESPN e historial al recargar. Se conservan jugadores y nacionalidades australianas de otras ligas y Europa League. [Ámbito vigente](LEAGUES.md).
+
+Borrados tres JSON, una SQLite, cachés135fichas/12plantillas y12escudos exclusivos; también dos copias SQLite de trabajo. Quedan17bases con **105.316.352bytes lógicos /9.771.091gzip**. Las34capturas y17bases conservadas siguen idénticas por hash;17combinados regenerados sin aportaciones australianas. Musa Touré permanece con6min daneses. Temporada:6.537identidades/274equipos/4.110scores; no se pierde o gana score entre jugadores conservados. Percentiles y4.110scores se recalculan por referencia sin cambiar fórmulas/pesos. Sin nuevas descargas ni encuentros actualizados.
+
+50archivos Node y28pruebas Python, ESLint/Ruff, auditoría de8.072scores y2.546promedios, documentación y diff correctos. Cuatro arranques VM/DOM del Worker exacto:17/17y fallo16/17,34consultas,14ligas/15onces y validación de Musa. Sin QA visual. [Evidencia](../loop/tasks/20261204-codex-remove-australia.md).
+
+[PR #99](https://github.com/estadisticasfutbolxg/grada-futbol/pull/99) integrado con CI correcto. **v52**, fuente `3672c432ab6a1c1ec792394b0a15336a6439fa51`, despliegue `appgdep_6b126258342081918216317832bc7e14` succeeded; Worker SHA256 `2c579b02e4f8897fffcc380d2d6222caa516e96fd66b00017dbe796072d2ab18`. HTTP: HTML/bundle/CSS exactos, catálogo17,34capturas y cuatro informes verificados,48rutas retiradas400/404 y actualización sin identidad401. Solo propietario, política revisión3 y entorno revisión1 conservados.
+
 ## Zoom y nuevas vistas de ligas/equipos · publicación privada verificada · 1 de diciembre de 2026
 
 El explorador de dos ejes incorpora zoom hasta20×, botones, Ctrl/Meta+rueda, arrastre, pinch, teclado y reset. Ejes y ventana se actualizan con recorte, sin ampliar textos/puntos ni cambiar cifras. Lista de hasta50jugadores de la ventana para seleccionar puntos coincidentes. Eventos/foco/captura se conservan al redibujar y se limpian al navegar; un arrastre no abre fichas por accidente. El scatter cabe en móvil y ofrece rangos legibles fuera del SVG.
