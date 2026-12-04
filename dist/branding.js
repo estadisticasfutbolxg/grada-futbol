@@ -18,7 +18,6 @@
     denmark:{code:'dk',name:'Dinamarca'},
     austria:{code:'at',name:'Austria'},
     greece:{code:'gr',name:'Grecia'},
-    'a-league':{code:'au',name:'Australia'}
   };
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const initials=name=>String(name||'?').trim().split(/\s+/).map(word=>[...word][0]||'').slice(0,2).join('').toLocaleUpperCase('es');

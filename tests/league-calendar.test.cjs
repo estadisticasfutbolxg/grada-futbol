@@ -3,12 +3,12 @@ const test=require('node:test'),assert=require('node:assert/strict'),leagues=req
 const date='2026-11-24T13:00:00Z';
 const {snapshots}=require('./helpers/league-snapshots.cjs');
 test('empty penalty-save rankings keep unknown values and still reject empty required rankings or foreign seasons',()=>{
- const l=leagues.get('a-league'),d={currentSeasonId:l.fotmobSeason,currentStatName:'penalty_save',type:'players',leagueDetails:{id:l.fotmobId},seasons:[{id:l.fotmobSeason,name:'2026/2027'}],statsData:[]},html=()=>'<script id="__NEXT_DATA__">'+JSON.stringify({props:{pageProps:{data:d}}})+'</script>',parser=require('../worker/providers.cjs');
+ const l=leagues.get('greece'),d={currentSeasonId:l.fotmobSeason,currentStatName:'penalty_save',type:'players',leagueDetails:{id:l.fotmobId},seasons:[{id:l.fotmobSeason,name:'2026/2027'}],statsData:[]},html=()=>'<script id="__NEXT_DATA__">'+JSON.stringify({props:{pageProps:{data:d}}})+'</script>',parser=require('../worker/providers.cjs');
  assert.deepEqual(parser.parseFotmob(html(),'penalty_save',l).statsData,[]);d.currentStatName='saves';assert.throws(()=>parser.parseFotmob(html(),'saves',l));d.currentStatName='penalty_save';d.currentSeasonId=2025;assert.throws(()=>parser.parseFotmob(html(),'penalty_save',l));
- const {f,e}=snapshots('a-league');assert.equal(combined.coverage(combined.combine(f,e)).counts.penaltiesSaved,0);f.players[0].penaltiesSaved=0;f.players[0].metricContexts.penaltiesSaved={source:'FotMob',minutes:540,matches:6,captured_at:date,profileVerified:true,reportedValue:true};assert.equal(combined.coverage(combined.combine(f,e)).counts.penaltiesSaved,1);
+ const {f,e}=snapshots('greece');assert.equal(combined.coverage(combined.combine(f,e)).counts.penaltiesSaved,0);f.players[0].penaltiesSaved=0;f.players[0].metricContexts.penaltiesSaved={source:'FotMob',minutes:540,matches:6,captured_at:date,profileVerified:true,reportedValue:true};assert.equal(combined.coverage(combined.combine(f,e)).counts.penaltiesSaved,1);
 });
 test('first-division calendars validate their actual limits rather than a fixed double round robin',()=>{
- for(const id of ['scotland','a-league','laliga','denmark']){
+ for(const id of ['scotland','greece','laliga','denmark']){
   const l=leagues.get(id),limit=leagues.teamMatchLimit(l),{f,e}=snapshots(id,limit);assert.equal(f.metadata.imported_matches,l.matches);fotmob.validate(f);espn.validate(e);
   f.teams[0].matches++;assert.throws(()=>fotmob.validate(f));e.teams[0].matches++;assert.throws(()=>espn.validate(e));
  }

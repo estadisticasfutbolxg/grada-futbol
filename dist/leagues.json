@@ -322,29 +322,6 @@
     "division": 1
   },
   {
-    "id": "a-league",
-    "name": "A-League",
-    "season": "2026/27",
-    "year": 2026,
-    "teams": 12,
-    "matches": 156,
-    "maxTeamMatches": 26,
-    "calendarPhase": "regular",
-    "espn": "aus.1",
-    "fotmobId": 113,
-    "fotmobSeason": 1000000464,
-    "fotmobSlug": "a-league-men",
-    "primary": "FotMob",
-    "espnFile": "espn-a-league-2026-27.json",
-    "espnName": "Australian A-League Men",
-    "teamAliases": {
-      "adelaideunitedfc": "adelaideunited",
-      "centralcoastmarinersfc": "centralcoastmariners",
-      "perthgloryfc": "perthglory"
-    },
-    "division": 1
-  },
-  {
     "id": "champions-league",
     "name": "Champions League",
     "season": "2026/27",

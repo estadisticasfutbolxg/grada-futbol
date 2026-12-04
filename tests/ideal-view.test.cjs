@@ -8,7 +8,7 @@ function setup(ids=leagues.list().map(l=>l.id)){
   build(model,{datasets}){
    calls.push({model,datasets});
    const domestic=leagues.members('leagues'),available=new Set(datasets.map(d=>d.metadata.league_key));
-   return {groups:[{id:'leagues',name:'Todas las ligas',complete:true},...domestic.map(l=>({id:l.id,name:l.name,complete:available.has(l.id),available:available.has(l.id)}))],coverage:{availableLeagues:domestic.filter(l=>available.has(l.id)).length,expectedLeagues:15,eligible:11,complete:domestic.filter(l=>available.has(l.id)).length+1,duplicateRecords:0,conflicts:0},data:model.data};
+   return {groups:[{id:'leagues',name:'Todas las ligas',complete:true},...domestic.map(l=>({id:l.id,name:l.name,complete:available.has(l.id),available:available.has(l.id)}))],coverage:{availableLeagues:domestic.filter(l=>available.has(l.id)).length,expectedLeagues:14,eligible:11,complete:domestic.filter(l=>available.has(l.id)).length+1,duplicateRecords:0,conflicts:0},data:model.data};
   },
   options:(model,selected)=>model.groups.map(g=>'<option value="'+g.id+'"'+(g.id===selected?' selected':'')+'>'+g.name+'</option>').join(''),
   ranking:model=>model.groups.map(g=>'<button data-ideal="'+g.id+'">'+g.name+'</button>').join(''),
@@ -19,15 +19,15 @@ function setup(ids=leagues.list().map(l=>l.id)){
 }
 test('ideal navigation uses all domestic leagues, preserves the full score reference, and caches selector changes',()=>{
  const {h,calls,seen}=setup();h.run("navigate('ideal',false)");
- assert.equal(h.run('currentLeague'),'leagues');assert.equal(h.run('view'),'ideal');assert.equal(h.run('data.metadata.leagues.length'),15);assert.equal(h.run('scoreContext().reference.metadata.leagues.length'),18);
- assert.equal(calls.length,1);assert.equal(calls[0].datasets.length,18);assert.equal(calls[0].model.data.metadata.scope,'leagues');assert.equal(seen.at(-1),'leagues');
- assert.equal(h.node('#ideal-select').options.length,16);assert.match(h.node('#ideal-coverage').textContent,/15\/15 ligas disponibles/);assert.match(h.node('#ideal-coverage').textContent,/sin ponderar minutos/);assert.match(h.node('#ideal-coverage').textContent,/liga y todos los torneos cargados/);
+ assert.equal(h.run('currentLeague'),'leagues');assert.equal(h.run('view'),'ideal');assert.equal(h.run('data.metadata.leagues.length'),14);assert.equal(h.run('scoreContext().reference.metadata.leagues.length'),17);
+ assert.equal(calls.length,1);assert.equal(calls[0].datasets.length,17);assert.equal(calls[0].model.data.metadata.scope,'leagues');assert.equal(seen.at(-1),'leagues');
+ assert.equal(h.node('#ideal-select').options.length,15);assert.match(h.node('#ideal-coverage').textContent,/14\/14 ligas disponibles/);assert.match(h.node('#ideal-coverage').textContent,/sin ponderar minutos/);assert.match(h.node('#ideal-coverage').textContent,/liga y todos los torneos cargados/);
  h.node('#ideal-select').value='laliga';h.node('#ideal-select').onchange();assert.equal(h.run('selectedIdeal'),'laliga');assert.equal(seen.at(-1),'laliga');assert.equal(calls.length,1);
  const choice=h.node('#ideal-ranking').buttons.find(b=>b.dataset.ideal==='portugal');choice.onclick();assert.equal(h.run('selectedIdeal'),'portugal');assert.equal(h.node('#ideal-lineup').scrolled,true);assert.equal(calls.length,1);
  let chosen;h.run('detail=selected=>{chosenPlayer=selected}',{chosenPlayer:null});h.node('#ideal-lineup').buttons[0].onclick();chosen=h.run('chosenPlayer');assert.equal(chosen,calls[0].model.data.players[0].id);
 });
 test('ideal view exposes partial league coverage and refreshes its cache after source data changes',()=>{
- const {h,calls}=setup(['laliga','portugal','champions-league']);h.run("navigate('ideal',false)");assert.equal(calls.length,1);assert.match(h.node('#ideal-coverage').textContent,/2\/15 ligas disponibles/);assert.match(h.node('#ideal-coverage').textContent,/Cobertura parcial/);assert.equal(h.node('#ideal-select').options.length,16);
+ const {h,calls}=setup(['laliga','portugal','champions-league']);h.run("navigate('ideal',false)");assert.equal(calls.length,1);assert.match(h.node('#ideal-coverage').textContent,/2\/14 ligas disponibles/);assert.match(h.node('#ideal-coverage').textContent,/Cobertura parcial/);assert.equal(h.node('#ideal-select').options.length,15);
  h.run("selectedIdeal='portugal';datasets.set('laliga',{combined:next});activateLeague('leagues')",{next:snapshot('laliga')});
  assert.equal(calls.length,2);assert.equal(h.run('selectedIdeal'),'portugal');assert.equal(h.run('view'),'ideal');
  h.run("selectedIdeal='unregistered';renderIdeal()");assert.equal(h.run('selectedIdeal'),'leagues');assert.equal(calls.length,2);

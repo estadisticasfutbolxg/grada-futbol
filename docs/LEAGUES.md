@@ -1,8 +1,8 @@
 # Ligas combinadas, ámbito conjunto y rankings
 
-## Ámbito vigente · 25 de noviembre de 2026
+## Ámbito vigente · 4 de diciembre de 2026
 
-Quince primeras divisiones y tres torneos UEFA verificados. **Todas las ligas** mantiene las quince; **Ligas y torneos** incorpora las dieciocho. La selección múltiple admite ambos tipos; siete europeas sigue disponible. Selecciones toma candidatos de las quince ligas, nunca queda limitada a siete.
+Catorce primeras divisiones y tres torneos UEFA verificados. **Todas las ligas** mantiene las catorce; **Ligas y torneos** incorpora las diecisiete. La selección múltiple admite ambos tipos; siete europeas sigue disponible. Selecciones toma candidatos de las catorce ligas, nunca queda limitada a siete.
 
 | Torneo · fase de liga 2026/27 | Clubes / máximo PJ por club | FotMob liga / temporada | ESPN | Fichas FotMob | Cobertura agregada |
 | --- | ---: | --- | --- | ---: | ---: |
@@ -12,13 +12,13 @@ Quince primeras divisiones y tres torneos UEFA verificados. **Todas las ligas** 
 
 Se incorporan 2.258 fichas de competición, **798 IDs FotMob nuevos respecto a las ligas** y 207 partidos de cobertura agregada por proveedor. No son archivos de encuentros individuales. Los calendarios completos de esta fase son 144/144/108 encuentros; no se incluyen previas ni eliminatorias. Nombres/temporada, 36 clubes por torneo y 24 alias explícitos se contrastaron con ESPN. No se cruzan clubes por parecido de nombre. Los perfiles individuales FotMob de torneos no se consultan: su página puede representar la liga doméstica, incompatible con esta muestra.
 
-LaLiga ya tiene xG/xGA en veinte equipos: 129 encuentros cubiertos, +19 respecto a la captura anterior. Real Madrid: 13 PJ, 33 goles, 33,6 xG y 12,9 xGA. Las otras catorce ligas y ESPN conservan sus capturas. Las ligas cubren 1.365 encuentros; ligas y torneos, 1.572 por proveedor. Los treinta JSON previos son idénticos a v38.
+LaLiga ya tiene xG/xGA en veinte equipos: 129 encuentros cubiertos, +19 respecto a la captura anterior. Real Madrid: 13 PJ, 33 goles, 33,6 xG y 12,9 xGA. Las demás competiciones conservan sus capturas. Tras retirar Australia, las catorce ligas cubren 1.337 encuentros; ligas y torneos, 1.544 por proveedor. La retirada no consulta fuentes ni actualiza encuentros.
 
 Hay 8.302 filas jugador/competición, **6.766 identidades FotMob distintas** y 286 clubes. Cuando se incluyen torneos, `competitions.js` suma recuentos conocidos por ID, pondera tasas por sus minutos propios y etiqueta la cobertura parcial. No suma porcentajes; las medias sin denominadores originales son medias por minutos, declaradas como tales. Cocientes y diferencias requieren las mismas contribuciones. Un traspaso no asigna toda la temporada a un solo club. Conflictos portero/jugador de campo quedan separados y sin score.
 
 La referencia de score usa toda la temporada, incluso al consultar una liga: una posición/perfil, nunca el mejor score entre fuentes. Prevalece una posición publicada inequívoca doméstica y, después, mayor muestra publicada. La procedencia y posición original se conservan para evitar realimentar una inferencia al regenerar. [Contrato de score](SCORES.md). Los apartados de cobertura anteriores a esta ampliación se identifican como históricos abajo.
 
-La base doméstica ofrece **15 primeras divisiones combinadas**, además de los tres torneos descritos arriba, temporada **2026/27**. Se habilitan únicamente después de validar sus fuentes y las mismas familias de métricas de ataque, pase, defensa, disciplina, portería y equipos. Esta disponibilidad no significa que cada jugador tenga todos los campos.
+La base doméstica ofrece **14 primeras divisiones combinadas**, además de los tres torneos descritos arriba, temporada **2026/27**. Se habilitan únicamente después de validar sus fuentes y las mismas familias de métricas de ataque, pase, defensa, disciplina, portería y equipos. Esta disponibilidad no significa que cada jugador tenga todos los campos.
 
 Todas usan catálogo e IDs **FotMob**, prioridad **FotMob → ESPN**, con fuente, captura y muestra por campo. **Understat no se carga, sirve ni usa en valores, posiciones, referencias o scores de jugadores/equipos/selecciones**. Sus importadores, pruebas y capturas originales permanecen archivados; los enlaces antiguos de LaLiga se traducen mediante un mapa de IDs verificados sin estadísticas archivadas.
 
@@ -42,11 +42,10 @@ Los identificadores se verificaron con páginas oficiales que confirman competic
 | Superligaen · Dinamarca | 12 / 132 · regular | 46 / 35802 | den.1 | 313 | 90 |
 | Bundesliga · Austria | 12 / 132 · regular | 38 / 38611 | aut.1 | 293 | 78 |
 | Super League 1 · Grecia | 14 / 182 · regular | 135 / 44734 | gre.1 | 352 | 76 |
-| A-League · Australia | 12 / 156 · regular | 113 / 1000000464 | aus.1 | 230 | 28 |
 
-**6.044 fichas jugador/liga y 248 clubes**, con cobertura agregada actual de **1.365 partidos por fuente**. Histórico de la retirada de divisiones inferiores: El 25 de noviembre se retiraron siete divisiones inferiores: 3.722 fichas, 150 clubes y 1.060 partidos de cobertura agregada. Los 30 JSON fuente, 15 SQLite y el archivo Understat conservados permanecen idénticos; no se consultaron proveedores. Los 3.939 scores válidos se recalculan contra las quince primeras divisiones y cambian 38 perfiles estadísticos MED, sin alterar posiciones publicadas, estadísticas ni fórmulas. No son archivos de encuentros individuales ni se identifican cambios por encuentro desde estos endpoints. Nacionalidad y puestos corresponden a identidades publicadas, no a inferencias por nombre o país de liga. Los escudos se resuelven por ID FotMob del club.
+**5.814 fichas jugador/liga y 236 clubes**, con cobertura agregada actual de **1.337 partidos por fuente**. Histórico de la retirada de divisiones inferiores: El 25 de noviembre se retiraron siete divisiones inferiores: 3.722 fichas, 150 clubes y 1.060 partidos de cobertura agregada. Los 30 JSON fuente, 15 SQLite y el archivo Understat conservados permanecen idénticos; no se consultaron proveedores. Los 3.939 scores válidos se recalculan contra las catorce primeras divisiones y cambian 38 perfiles estadísticos MED, sin alterar posiciones publicadas, estadísticas ni fórmulas. No son archivos de encuentros individuales ni se identifican cambios por encuentro desde estos endpoints. Nacionalidad y puestos corresponden a identidades publicadas, no a inferencias por nombre o país de liga. Los escudos se resuelven por ID FotMob del club.
 
-En Escocia se confirma la fase regular de 33 PJ por club / 198 encuentros; Australia, 26 / 156; Dinamarca y Austria, 22 / 132; Grecia, 26 / 182. Se declara solo esa fase publicada: no se inventan ni añaden las posteriores. Los límites por equipo están en `maxTeamMatches`; un formato futuro incompatible se rechaza conservando la captura válida. Las demás candidatas cargadas confirman calendario de ida/vuelta. Australia solo se habilita tras completar desde fichas verificadas los recuentos ausentes del ranking vacío de penaltis parados: ese ranking conserva valores desconocidos, sin inferir ceros. Una temporada en curso siempre sigue siendo parcial.
+En Escocia se confirma la fase regular de 33 PJ por club / 198 encuentros; Dinamarca y Austria, 22 / 132; Grecia, 26 / 182. Se declara solo esa fase publicada: no se inventan ni añaden las posteriores. Los límites por equipo están en `maxTeamMatches`; un formato futuro incompatible se rechaza conservando la captura válida. Las demás candidatas cargadas confirman calendario de ida/vuelta. Una temporada en curso siempre sigue siendo parcial.
 
 LaLiga recuperó xG/xGA en los veinte equipos el 25 de noviembre; el validador conserva la opcionalidad para capturas históricas incompletas. No se relajan las otras familias ni se infiere xG del equipo para sus porteros. Las demás ligas requieren también esas métricas de equipo. Las ausencias son `null`/«—»; un cero necesita evidencia publicada o la derivación documentada de cero tiros y cero goles de la misma muestra.
 
@@ -68,7 +67,7 @@ Los alias activos de clubes se revisaron contra los nombres publicados en ambas 
 
 Las posiciones usan etiquetas inequívocas y fichas FotMob verificadas. Una plantilla puede completar una posición desconocida si todos sus puestos publicados pertenecen a una sola familia POR/DEF/MED/DEL; una mezcla de familias no vota como posición definitiva. Se preservan puesto, contexto, alternativas y fecha. La nacionalidad deportiva usa identidad, club, liga, temporada y código de país publicados; no se infiere elegibilidad internacional.
 
-Cada jugador tiene **un único score de su posición/perfil**, desde **200 minutos inclusive**, con la misma referencia de todas las ligas cargadas en cualquier vista. Las fichas verificadas completan tarjetas, recuentos y posición; los porteros añaden xGOT recibido solo con muestras atribuibles y autogoles comprobados. La referencia ampliada puede cambiar scores previos aunque sus cifras no cambien. La referencia siempre son las quince primeras divisiones disponibles, incluso al elegir un subconjunto. No hay un ajuste por dificultad o fuerza de la liga; los percentiles comparan las acciones disponibles del conjunto. Los clubes usan promedios por minutos de esos mismos scores, y las selecciones, media simple de once titulares. [Fórmulas y mínimos](SCORES.md), [selecciones](NATIONS.md).
+Cada jugador tiene **un único score de su posición/perfil**, desde **200 minutos inclusive**, con la misma referencia de todas las ligas cargadas en cualquier vista. Las fichas verificadas completan tarjetas, recuentos y posición; los porteros añaden xGOT recibido solo con muestras atribuibles y autogoles comprobados. La referencia ampliada puede cambiar scores previos aunque sus cifras no cambien. La referencia usa las catorce primeras divisiones y los tres torneos UEFA disponibles, incluso al elegir un subconjunto. No hay un ajuste por dificultad o fuerza de la liga; los percentiles comparan las acciones disponibles del conjunto. Los clubes usan promedios por minutos de esos mismos scores, y las selecciones, media simple de once titulares. [Fórmulas y mínimos](SCORES.md), [selecciones](NATIONS.md).
 
 ## Todas, filtros y actualización
 
@@ -109,3 +108,7 @@ El catálogo exige `division: 1` y un identificador ESPN de primera división. T
 ## Tamaño de las capturas del 25 de noviembre
 
 Las 15 bases SQLite FotMob ocupan **82.546.688 bytes sin comprimir (82,5 MB)** y **8.187.445 bytes gzip (8,19 MB)**. Son archivos locales; el Site usa JSON. Las 30 capturas activas FotMob/ESPN ocupan **51.700.916 bytes JSON** y **3.118.917 bytes gzip (3,12 MB)**, sin HTML de origen, archivos históricos, imágenes o código.
+
+## Retirada de Australia · 4 de diciembre de 2026
+
+La A-League (`a-league`, ESPN `aus.1`) queda fuera del catálogo, referencias de score, selecciones, onces, filtros y consultas. Se eliminan sus JSON, SQLite y cachés gestionadas; los combinados restantes se regeneran sin muestras australianas. Las cachés del navegador se purgan al cargar la nueva versión. Un catálogo antiguo no puede reactivar este ID. Europa League permanece activa: su ID es distinto. Se conservan nacionalidades australianas y jugadores con datos propios de otras ligas.

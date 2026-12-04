@@ -18,6 +18,8 @@ def plan(data_dir, catalog, cache_root=None, assets_dir=None):
     allowed = {row['id'] for row in catalog}
     cups = {'champions-league': (42, 'uefa.champions', 8), 'europa-league': (73, 'uefa.europa', 8), 'conference-league': (10216, 'uefa.europa.conf', 6)}
     def valid(row):
+        if row['id'] == 'a-league':
+            return False
         if row.get('kind') == 'tournament':
             return cups.get(row['id']) == (row.get('fotmobId'), row.get('espn'), row.get('maxTeamMatches')) and row.get('teams') == 36
         return row.get('division') == 1 and re.fullmatch(r'[a-z]{3}\.1', row['espn'])
