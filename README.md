@@ -5,6 +5,12 @@
 
 Web en español de estadísticas, perfiles y rankings por score del radar de jugadores y equipos. El selector ofrece **15 primeras divisiones y tres torneos UEFA combinados**, con selección múltiple, **Todas las ligas**, **Ligas y torneos** y **7 principales ligas europeas**, temporada 2026/27. HTML/CSS/JavaScript en `dist/`, Python estándar para descargar datos reales y generar SQLite gratuitos.
 
+## Puesto de los equipos en su liga
+
+Las tablas y rankings de equipos muestran **Puesto en liga**, separado del número de orden de GRADA y con el score siempre primero. El puesto procede de la clasificación doméstica publicada, con su propia fuente y fecha; no se calcula desde los puntos. También se conserva al consultar torneos europeos. Si esa liga no está entre las disponibles, aparece `—`.
+
+La portada conserva los totales y rankings; se ha retirado el gráfico acumulado de goles frente a xG.
+
 ## Datos reales y fuentes
 
 Desde el 24 de noviembre, los rankings y scores de la aplicación usan **solo FotMob y ESPN**, incluido el catálogo de LaLiga y todos los scores. Understat queda archivado; las referencias anteriores de esta documentación son históricas. La captura de equipos de LaLiga del 25 de noviembre recupera xG/xGA FotMob; cualquier hueco sigue desconocido y con cobertura explícita. Se conservan los enlaces antiguos mediante un mapa de IDs verificados.
@@ -58,6 +64,8 @@ El panel **Datos cargados** de cada vista muestra las fechas de captura por fuen
 - Rankings de jugadores antes que equipos, con campos y fechas de origen. Los guiones explican por qué falta un valor.
 
 Actualizar datos consulta todas las fuentes aplicables y conserva cada captura que falle. Las fichas FotMob amplían pases, posiciones, tiros y xGOT del portero; su eficacia frente al xGOT participa en el score. El score de equipo y de posiciones es un promedio ponderado por minutos. Sites ejecuta el Worker de consultas; Python sigue siendo el generador externo de artefactos. Consulta [actualización y fórmulas](docs/REFRESH.md).
+
+El puesto de cada club en su liga conserva su fuente y fecha propias, incluso al consultar torneos. [Procedencia y reproducción de las clasificaciones](docs/STANDINGS.md).
 
 Consulta [herramientas de calidad, CI y rendimiento medido](docs/QUALITY.md).
 

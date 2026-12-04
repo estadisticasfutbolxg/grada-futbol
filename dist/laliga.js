@@ -1,6 +1,7 @@
 (function (root) {
   'use strict';
   const leagues=typeof module==='object'&&module.exports?require('./leagues.js'):root.GradaLeagues;
+  const standingsAPI=typeof module==='object'&&module.exports?require('./standings.js'):root.GradaStandings;
   const YEAR = 2026;
   const STANDINGS = 'https://site.api.espn.com/apis/v2/sports/soccer/esp.1/standings?season=2026';
   const standingsURL=league=>'https://site.api.espn.com/apis/v2/sports/soccer/'+leagues.get(league).espn+'/standings?season=2026';
@@ -62,7 +63,7 @@
     rows.forEach(row => {
       const id = String(row.team.id), name = row.team.displayName, s = statsMap(row.stats);
       if (!name || ![s.gamesPlayed,s.pointsFor,s.pointsAgainst].every(numeric)) throw new Error('Clasificación incompleta.');
-      teams.push({id,name,matches:s.gamesPlayed,minutes:null,goals:s.pointsFor,conceded:s.pointsAgainst,xg:null,xga:null,delta:null,passes:null,accuracy:null});
+      teams.push(standingsAPI.attach({id,name,matches:s.gamesPlayed,minutes:null,goals:s.pointsFor,conceded:s.pointsAgainst,xg:null,xga:null,delta:null,passes:null,accuracy:null},league.id,'ESPN',s.rank,importedAt,{providerUpdatedAt:standings.timestamp}));
       const roster = rosters.find(r => String(r.team?.id) === id);
       if (!roster) throw new Error('Falta una plantilla.');
       season(roster);
@@ -97,6 +98,7 @@
         !Number.isFinite(Date.parse(data.metadata.imported_at)) || !Array.isArray(data.teams) || data.teams.length !== league.teams ||
         !Array.isArray(data.players) || data.players.length < league.teams || data.players.length > 2000 || new Set(data.teams.map(t=>String(t.id))).size !== league.teams ||
         new Set(data.players.map(p=>p.id)).size !== data.players.length || !Array.isArray(data.matches)) throw new Error('Captura de liga inválida.');
+    if(data.teams.some(t=>!standingsAPI.validateTeam(t,{leagueId:league.id,source:'ESPN'})))throw new Error('Puesto ESPN inválido.');
     const teamIDs = new Set(data.teams.map(t=>String(t.id)));
     for (const row of [...data.teams,...data.players]) {
       if (!row.id || typeof row.name !== 'string' || !row.name.trim() || row.name.length > 250) throw new Error('Registro sin identidad.');

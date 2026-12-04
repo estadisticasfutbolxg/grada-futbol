@@ -252,6 +252,10 @@ def extend_teams(payload,pages,league,context):
   gp=number(row['played'],True);score=re.fullmatch(r'(\d+)-(\d+)',row['scoresStr'])
   if not score or gp>league.get('maxTeamMatches',2*(league['teams']-1)):raise ValueError('Invalid team coverage')
   t.update({'matches':gp,'minutes':gp*90,'points':number(row['pts'],True,True),'goals':int(score[1]),'conceded':int(score[2]),'xg':None,'xga':None,'clean':None,'bigChances':None,'shotsOnTargetPerMatch':None,'possession':None,'metricContexts':{}})
+  if league.get('kind')!='tournament' and row.get('idx') not in (None,0):
+   position=number(row['idx'],True)
+   if not 1<=position<=league['teams']:raise ValueError('Invalid published league position')
+   t['leaguePosition']=position;t['leagueStanding']={'position':position,'source':'FotMob','league_key':league['id'],'competition':league['name'],'season':league['season'],'season_id':league['fotmobSeason'],'team_id':t['id'],'table_size':league['teams'],'captured_at':pages['overview']['captured_at'],'url':pages['overview']['url'],'phase':league.get('calendarPhase','league'),'matches':gp}
   for key in ['matches','minutes','points','goals','conceded']:
    t['metricContexts'][key]=context(t,'overview');t['metricContexts'][key]['minutes_captured_at']=pages['overview']['captured_at']
  for stat,key,fmt in [('clean_sheet_team','clean','number'),('ontarget_scoring_att_team','shotsOnTargetPerMatch','fraction'),('big_chance_team','bigChances','number'),('possession_percentage_team','possession','percent')]:

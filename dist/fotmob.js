@@ -3,6 +3,7 @@
   const leagues=typeof module==='object'&&module.exports?require('./leagues.js'):root.GradaLeagues;
   const roles=typeof module==='object'&&module.exports?require('./roles.js'):root.GradaRoles;
   const nationality=typeof module==='object'&&module.exports?require('./nationality.js'):root.GradaNationality;
+  const standings=typeof module==='object'&&module.exports?require('./standings.js'):root.GradaStandings;
   const counts=['lineBreakingPasses','clearances','blocks','highClaims','sweeperActions','saves','conceded','chancesCreated','bigChancesCreated','bigChancesMissed','yellowCards','redCards','penaltiesSaved','penaltiesFaced','penaltiesCommitted','clean'];
   const publishedRates=['shotsOnTargetPer90','longBallsPer90','dribblesPer90','finalThirdRecoveriesPer90','midfieldRecoveriesPer90','foulsPer90'];
   const percentages=['shotsOnTargetPct','longBallAccuracy','dribbleSuccess','savepct'];
@@ -33,6 +34,7 @@
     if(teams.size!==league.teams||new Set(data.players.map(p=>String(p.id))).size!==data.players.length)throw new Error('Identidades FotMob duplicadas.');
     if(data.teams.some(t=>!/^\d+$/.test(t.id)||typeof t.name!=='string'||!t.name.trim()||t.name.length>250))throw new Error('Equipo FotMob inválido.');
     for(const t of data.teams){
+      if(!standings.validateTeam(t,{leagueId:league.id,source:'FotMob'}))throw new Error('Puesto FotMob inválido.');
       for(const k of ['matches','minutes','goals','conceded','xg','xga','clean','bigChances','shotsOnTargetPerMatch'])if(t[k]!==undefined&&t[k]!==null&&!numeric(t[k]))throw new Error('Métrica de equipo FotMob inválida.');
       if(t.points!==undefined&&t.points!==null&&(!Number.isInteger(t.points)))throw new Error('Puntos de equipo inválidos.');
       if(t.possession!==undefined&&t.possession!==null&&(!numeric(t.possession)||t.possession>100))throw new Error('Posesión inválida.');
