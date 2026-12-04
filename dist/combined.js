@@ -9,6 +9,7 @@
   const identitiesAPI = node ? require('./identity.js') : root.GradaIdentity;
   const positions = node ? require('./positions.js') : root.GradaPositions;
   const nationality = node ? require('./nationality.js') : root.GradaNationality;
+  const standings = node ? require('./standings.js') : root.GradaStandings;
   const SOURCE = 'Understat + ESPN';
   const fields = [...new Set(['matches','minutes','goals','assists','xg','xa','shots','shotsOnTarget','shotsPer90','passes','completed','accuracy','conversion','delta','saves','savepct','conceded','xga','xgaOnTarget','clean','tackles','interceptions','recoveries','keypasses','progressive','psxg','prevented','points','bigChances','shotsOnTargetPerMatch','possession',...fotmob.fields])];
   const numeric = n => typeof n === 'number' && Number.isFinite(n);
@@ -115,6 +116,7 @@
         }
         if (new Set([primary,other,additional].filter(Boolean).map(r=>r[key]).filter(numeric)).size>1) differences.push(key);
       }
+      if(kind==='team'){const standing=standings.lookup({...row,league_key:league.id});if(standing){row.leaguePosition=standing.position;row.leagueStanding=standing;row.fieldSources.leaguePosition=standing.source;row.metricContexts.leaguePosition={...standing};}}
       row.combination = {matched:!!other||!!additional,conflicting_fields:differences};
       // A verified season with no shots and no goals has an empty xG sum.
       // Preserve the raw source record and expose this as a proved derivation.

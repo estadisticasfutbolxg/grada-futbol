@@ -27,3 +27,7 @@ dist/assets/clubs/
 # Herramientas de calidad locales
 node_modules/
 .ruff_cache/
+
+# Clasificación independiente generada: no subir capturas de proveedores
+dist/team-standings.json
+dist/team-standings.json.tmp

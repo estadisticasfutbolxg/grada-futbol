@@ -4,6 +4,7 @@
   const metrics=node?require('./metrics.js'):root.GradaMetrics;
   const fotmob=node?require('./fotmob.js'):root.GradaFotmob;
   const leagues=node?require('./leagues.js'):root.GradaLeagues;
+  const standings=node?require('./standings.js'):root.GradaStandings;
   const sum=values=>values.reduce((a,b)=>a+b,0);
   const numeric=metrics.number;
   const totalKeys=new Set([...metrics.rates,'minutes','matches','clean','points','bigChances']);
@@ -75,7 +76,7 @@
     const teamGroups=new Map(),playerGroups=new Map();
     for(const team of data.teams){const key=identity(team,{team:true})||team.id;if(!teamGroups.has(key))teamGroups.set(key,[]);teamGroups.get(key).push(team);}
     const teams=[],clubIds=new Map(),clubNames=new Map();
-    for(const [key,rows]of teamGroups){const base=primary(rows),merged=identity(base,{team:true})?statistics(rows,base):base;teams.push(merged);clubIds.set(key,merged.id);clubNames.set(key,merged.name);}
+    for(const [key,rows]of teamGroups){const base=primary(rows),merged=identity(base,{team:true})?statistics(rows,base):base,standing=standings.lookup(merged,{referenceTeams:rows});if(standing){merged.leaguePosition=standing.position;merged.leagueStanding=standing;merged.fieldSources={...merged.fieldSources,leaguePosition:standing.source};merged.metricContexts={...merged.metricContexts,leaguePosition:{...standing}};}teams.push(merged);clubIds.set(key,merged.id);clubNames.set(key,merged.name);}
     const knownRoles=new Map();for(const p of data.players)if(identity(p)&&['POR','DEF','MED','DEL'].includes(p.pos)){const key=identity(p);if(!knownRoles.has(key))knownRoles.set(key,new Set());knownRoles.get(key).add(p.pos==='POR'?'keeper':'field');}
     for(const player of data.players){const id=identity(player),conflict=id&&knownRoles.get(id)?.size>1,key=(id||player.id)+(conflict?':'+(player.pos==='POR'?'keeper':['DEF','MED','DEL'].includes(player.pos)?'field':'unknown'):'');if(!playerGroups.has(key))playerGroups.set(key,[]);playerGroups.get(key).push(player);}
     const players=[];

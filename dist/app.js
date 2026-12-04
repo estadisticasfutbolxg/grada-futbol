@@ -53,6 +53,7 @@ const cacheKey=id=>'grada:espn:'+id+':2026-27:v1';
 const initialQuery=new URLSearchParams(location.search),publishedCapture=initialQuery.get('datos')==='publicados';
 const labels = {name:'Jugador',team:'Equipo',pos:'Posición',matches:'PJ',minutes:'Min',goals:'Goles',assists:'Asist.',xg:'xG',xa:'xA',conversion:'Conv. %',delta:'Goles − xG',passes:'Pases',completed:'Completados',accuracy:'Pases %',completedPer90:'Pases precisos /90',recoveries:'Recuperaciones',shots:'Tiros',saves:'Paradas',savepct:'Paradas %',conceded:'Goles rec.',xga:'xG recibidos',xga90:'xG recibidos /90',xgaPerMatch:'xG rec. / partido',goalsPerXg:'Goles / xG',assistsPerXa:'Asist. / xA',conceded90:'Goles rec. /90',psxg:'xGOT recibidos (PSxG)',psxgEfficiency:'Eficacia vs xGOT %',psxgPerMatch:'PSxG / partido',psxg90:'PSxG /90',xgaOnTarget:'xG tiros a puerta recibidos',xgaOnTargetPerMatch:'xG a puerta / partido',xgaOnTarget90:'xG a puerta /90',prevented:'Goles evitados',clean:'Porterías a 0',savesPerMatch:'Paradas / partido',concededPerMatch:'Goles rec. / partido',cleanPerMatch:'Porterías a 0 / partido',tackles:'Entradas',interceptions:'Intercepc.',keypasses:'Pases clave',progressive:'Pases progres.'};
 Object.assign(labels,{xgPerShot:'xG por tiro',goalInvolvements:'Goles + asistencias',expectedInvolvements:'xG + xA',goalInvolvementsPer90:'Goles + asist. /90',xgXaPer90:'xG + xA /90',preventedPer90:'Goles evitados /90'});
+labels.leaguePosition='Puesto en liga';
 labels.tacticalRole='Puesto publicado';labels.nationality='Nacionalidad';
 const descriptions = {
   nationality:'País deportivo publicado por FotMob para el jugador y club verificados. Puede diferir del nacimiento o de todas sus ciudadanías. No acredita convocatoria ni elegibilidad internacional.',
@@ -63,6 +64,7 @@ const descriptions = {
   goalInvolvementsPer90:'Goles más asistencias por 90 minutos: (goles + asistencias) × 90 ÷ minutos de esa misma fuente y muestra. No se añade una tasa publicada de goles a otra de asistencias con distinta cobertura.',
   xgXaPer90:'Producción esperada por 90 minutos: (xG + xA) × 90 ÷ minutos de la misma fuente y muestra. Sirve para comparar la aportación al remate y a la creación de ocasiones.',
   preventedPer90:'Goles evitados publicados por 90 minutos de su propia fuente. Admite valores negativos; no se obtiene restando goles recibidos al xG previo al tiro.',
+  leaguePosition:'Puesto publicado por la fuente en la liga doméstica del equipo. 1 es el líder. Se conserva la competición, temporada, fase y fecha de esta tabla; puede diferir de la fecha de sus estadísticas. Al incluir torneos europeos se muestra su liga doméstica, si está disponible. No se calcula desde puntos ni se infieren desempates. El símbolo # corresponde al orden de GRADA y es independiente.',
   rank:'Puesto dentro de los resultados visibles y del orden seleccionado. No es una clasificación oficial.',
   name:'Nombre del jugador. Selecciónalo para abrir su ficha.',team:'Equipo al que corresponden estas estadísticas.',pos:'Posición: POR portero, DEF defensa, MED centrocampista y DEL delantero.',
   matches:'Partidos en los que participó el jugador; en equipos, partidos disputados.',
@@ -118,7 +120,7 @@ const rates = GradaMetrics.rates;
 const per90Columns={shots:'shotsPer90',goals:'goalsPer90',assists:'assistsPer90',saves:'savesPer90'};
 const playerkeys = ['xgPerShot','goalInvolvementsPer90','xgXaPer90','radarArea','matches','minutes','goals','assists','xg','xa','shots','shotsOnTarget','shotsPer90','goalsPerXg','assistsPerXa','conversion','delta','completedPer90','accuracy','recoveries','keypasses','tackles','interceptions',...GradaFotmob.fields.filter(k=>!['highClaims','sweeperActions','saves','conceded','penaltiesSaved','penaltiesFaced','clean','savepct','prevented'].includes(k))];
 const keeperkeys = ['radarArea','matches','minutes','saves','savesPerMatch','savepct','conceded','concededPerMatch','conceded90','xga','xga90','xgaPerMatch','psxg','psxgEfficiency','psxgPerMatch','xgaOnTarget','xgaOnTargetPerMatch','prevented','preventedPer90','clean','highClaims','sweeperActions','penaltiesSaved','penaltiesFaced','penaltiesCommitted','completedPer90','accuracy','longBallsPer90','longBallAccuracy','yellowCards','redCards'];
-const teamkeys = ['teamArea','areaPlayers',...Object.values(GradaSquads.unitKeys).flatMap(c=>[c.area,c.coverage]),'matches','points','pointsPerMatch','goals','goalsPerMatch','xg','xgPerMatch','goalsPerXg','conceded','concededPerMatch','xga','xgaPerMatch','clean','cleanPerMatch','shotsOnTargetPerMatch','bigChances','bigChancesPerMatch','goalDifferencePerMatch','xgDifferencePerMatch'];
+const teamkeys = ['teamArea','leaguePosition','areaPlayers',...Object.values(GradaSquads.unitKeys).flatMap(c=>[c.area,c.coverage]),'matches','points','pointsPerMatch','goals','goalsPerMatch','xg','xgPerMatch','goalsPerXg','conceded','concededPerMatch','xga','xgaPerMatch','clean','cleanPerMatch','shotsOnTargetPerMatch','bigChances','bigChancesPerMatch','goalDifferencePerMatch','xgDifferencePerMatch'];
 function esc(v) { return String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function initials(s) { return String(s).split(' ').map(w=>w[0]).slice(0,2).join(''); }
 function players() { return loaded ? data.players : []; }
@@ -163,13 +165,15 @@ function usesUnderstatModels() { return data?.metadata?.primary_source==='Unders
 function primarySource(){return data?.metadata?.primary_source || leagueConfig().primary;}
 function isSeason() { return isLive() || isUnderstat() || isCombined(); }
 function source() { return loaded ? data.metadata.source : 'Sin datos'; }
-function metric(p,k) { if(squadMetricKeys.has(k))return squadMetric(p,k);if(k==='radarArea')return radarProfiles.get(p)?.score??null;if(view==='rankings'&&rankingAxisKeys.has(k))return GradaMetrics.metric(p,k,GradaRadar.axis(k).unit);return GradaMetrics.metric(p,k,view==='rankings'?'total':unit); }
+function teamStanding(p){if(Object.hasOwn(p,'team_id'))return null;return GradaStandings.lookup(p,{referenceTeams:scoreContext().reference.teams});}
+function metric(p,k) { if(k==='leaguePosition')return teamStanding(p)?.position??null;if(squadMetricKeys.has(k))return squadMetric(p,k);if(k==='radarArea')return radarProfiles.get(p)?.score??null;if(view==='rankings'&&rankingAxisKeys.has(k))return GradaMetrics.metric(p,k,GradaRadar.axis(k).unit);return GradaMetrics.metric(p,k,view==='rankings'?'total':unit); }
 function columnLabel(k,isTeam = isTeamView()) {
   if(k==='radarArea'&&isTeam)return 'Score de equipo';
   if(view==='rankings'&&rankingAxisKeys.has(k))return GradaRadar.axis(k).label;
   return (k === 'name' && isTeam ? 'Equipo' : k === 'xa' && isCombined() ? 'xA' : labels[k]) + (unit === '90' && rates.has(k) ? ' /90' : '');
 }
 function description(k,isTeam = isTeamView()) {
+  if(k==='leaguePosition')return descriptions.leaguePosition;
   let text = k === 'name' && isTeam ? 'Nombre del equipo. Selecciónalo para abrir su ficha.' : descriptions[k];
   if (usesUnderstatModels() && k === 'xg') text = 'Goles esperados según el modelo Understat: suma de las probabilidades de gol de los tiros, incluidos penaltis de partido.';
   if (usesUnderstatModels() && k === 'xa') text = 'xA de Understat: goles esperados de los tiros generados por los pases del jugador, según el modelo de este proveedor.';
@@ -194,6 +198,7 @@ function description(k,isTeam = isTeamView()) {
   return text + ' Un guion (—) significa que el dato no está disponible.';
 }
 function missingReason(p,key){
+  if(key==='leaguePosition')return 'No hay un puesto de liga doméstica verificado para este equipo y temporada. No se deduce de los puntos ni de su posición en un torneo europeo.';
   const composite=GradaMetrics.fixedRates[key]||key;
   if((Object.hasOwn(GradaMetrics.ratios,composite)||Object.hasOwn(GradaMetrics.sums,composite))&&p.metricContexts&&!GradaMetrics.context(p,key))return 'Los componentes requieren la misma fuente, minutos y partidos de la misma competición/temporada. Falta un componente o sus muestras no coinciden.';
   if(Object.hasOwn(GradaMetrics.ratios,composite)&&p[GradaMetrics.ratios[composite][1]]===0)return 'El denominador es cero; este cociente no se puede calcular.';
@@ -215,6 +220,7 @@ function val(p,k) {
   for(const [profile,config] of Object.entries(GradaSquads.unitKeys))if(k===config.coverage){const a=unitSummary(p,profile);return a?a.validPlayers+' / '+a.totalPlayers:'—';}
   const n = metric(p,k);
   if (n === null) return '<span class="unavailable" tabindex="0" title="'+esc(missingReason(p,k))+'" aria-label="'+esc(missingReason(p,k))+'">—</span>';
+  if(k==='leaguePosition')return n+'.º';
   const factor = ['goalsPerXg','assistsPerXa'].includes(k);
   const decimals = scoreKeys.has(k)||k==='xgPerShot'?3:['xg','xa','xga','xgaOnTarget','psxg','prevented','delta','xgot'].includes(k)?2:view==='rankings'&&rankingAxisKeys.has(k)?2:factor || Object.hasOwn(GradaMetrics.perMatch,k) || GradaMetrics.fixedRates[k] || unit === '90' && rates.has(k) ? 2 : ['xg','xa','xgaOnTarget','psxg','psxgEfficiency','delta','conversion','savepct','xga','psxg','prevented','minutes','accuracy','xgot','shotsPer90',...GradaFotmob.publishedRates,...GradaFotmob.percentages].includes(k) ? 1 : 0;
   return new Intl.NumberFormat('es-ES',{minimumFractionDigits:scoreKeys.has(k)?3:view==='rankings'&&rankingAxisKeys.has(k)?2:factor?2:0,maximumFractionDigits:decimals}).format(n)+(factor?'×':'');
@@ -244,7 +250,7 @@ function columns() {
   for(const rule of numericRules()) if(rule.value!==''&&labels[rule.key]&&!base.includes(rule.key)) base.push(rule.key);
   if(view==='rankings'){
     const mid=activeUnit(),config=GradaSquads.unitKeys[mid];
-    base=['name',...(isTeamView()?[]:['team']),...(isLeagueGroup()?['league']:[]),...(isTeamView()?['teamArea','areaPlayers',...(mid?[config.area,config.coverage]:[])]:['radarArea']),isTeamView()?'matches':'minutes',...(isTeamView()?[]:[...rankingAxisKeys])];
+    base=['name',...(isTeamView()?['leaguePosition']:['team']),...(isLeagueGroup()?['league']:[]),...(isTeamView()?['teamArea','areaPlayers',...(mid?[config.area,config.coverage]:[])]:['radarArea']),isTeamView()?'matches':'minutes',...(isTeamView()?[]:[...rankingAxisKeys])];
   }
   if(!isTeamView())base.push('penaltiesCommitted');
   if(isLeagueGroup()&&!base.includes('league'))base.splice(1,0,'league');
@@ -305,7 +311,15 @@ function addMetricRule() {
   row.innerHTML = '<select data-rule-key aria-label="Métrica del filtro">'+Object.entries(labels).filter(([k])=>!['name','team','pos','league','tacticalRole','nationality'].includes(k)).map(([k,v])=>'<option value="'+k+'">'+esc(k==='radarArea'&&isTeamView()?columnLabel(k,true):v)+'</option>').join('')+'</select><select data-rule-op aria-label="Comparación"><option value=">=">≥</option><option value=">">&gt;</option><option value="<=">≤</option><option value="<">&lt;</option></select><input data-rule-value type="number" step="any" aria-label="Valor del filtro" placeholder="Valor"><button data-rule-remove class="linkbtn" aria-label="Eliminar filtro">×</button>';
   $('#metric-rules').append(row); $('#add-rule').disabled = $$('#metric-rules .metric-rule').length >= 6;
 }
+function standingContext(standing){
+  const when=new Intl.DateTimeFormat('es-ES',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Madrid'}).format(new Date(standing.captured_at));
+  return standing.competition+' · '+standing.season+(standing.phase?' · '+standing.phase:'')+' · '+standing.source+' · captura '+when+' (Madrid)'+(Number.isInteger(standing.matches)?' · '+standing.matches+' PJ de origen':'');
+}
 function originMark(record,key) {
+  if(key==='leaguePosition'){
+    const standing=teamStanding(record);if(!standing)return '';
+    return '<small class="metric-source" title="'+esc(standingContext(standing))+'">'+esc(standing.competition+' · '+standing.source)+'</small>';
+  }
   if(key==='nationality'){const n=GradaNationality.info(record);return n?'<small class="metric-source" title="'+esc(n.context.url)+'">FotMob · '+esc(new Intl.DateTimeFormat('es-ES',{dateStyle:'medium',timeZone:'Europe/Madrid'}).format(new Date(n.context.captured_at)))+'</small>':'';}
   if(squadMetricKeys.has(key)&&squad(record))return '<small class="metric-source" title="'+esc(['teamArea','areaPlayers'].includes(key)?GradaSquads.definition:GradaSquads.definition)+'">GRADA · plantilla</small>';
   if(key==='radarArea'&&isTeamView()&&metric(record,key)===null)return '<small class="metric-source">'+esc(indexPending(record))+'</small>';
@@ -356,7 +370,7 @@ function rows() {
     if(!GradaExplore.matchesTeams(p,selectedClubs,teams(),{team:isTeamView()}))return false;
     if(!isTeamView()&&!GradaRoles.matches(p,$('#rolefilter').value))return false;
     if(view==='rankings'&&!GradaScores.eligible(scoreModel,p,def,rankingMinimum,{includePending:isTeamView()}))return false;
-    return GradaFilters.textMatches(p,search)&&GradaFilters.matches(p,rules,(record,key)=>(key==='radarArea'||squadMetricKeys.has(key))?metric(record,key):GradaMetrics.metric(record,key,'total'));
+    return GradaFilters.textMatches(p,search)&&GradaFilters.matches(p,rules,(record,key)=>(key==='leaguePosition'||key==='radarArea'||squadMetricKeys.has(key))?metric(record,key):GradaMetrics.metric(record,key,'total'));
   }).sort((a,b)=>compare(a,b));
 }
 // A body-level tooltip stays visible outside the horizontally scrolling table.
@@ -423,7 +437,7 @@ function renderTable() {
   $('#radar-table-note').hidden=false;
   $('#radar-table-note').textContent=view==='rankings'&&activeUnit()?GradaSquads.unitDefinition(activeUnit())+' Los filtros y el mínimo de PJ del equipo no cambian los pesos.':isTeamView()?GradaSquads.definition+' Entre 0 y 1; cobertura en Jugadores ponderados. Los filtros no cambian pesos ni scores.':view==='rankings'?'Orden por el score único de su posición y perfil; muestra filtrada desde '+rankingMinimum+' minutos. La referencia y el score se mantienen al cambiar de ranking o liga.':'Score único por jugador y perfil, entre 0 y 1; — si faltan ejes o muestra. La liga y los filtros no cambian la referencia.';
   if(view==='rankings'&&GradaRadar.definition(rankingProfile).roleKey)$('#radar-table-note').textContent+=' Solo puestos publicados verificados; los polivalentes pueden aparecer en varios grupos. Se conserva el mismo score individual; los laterales/carrileros combinan ataque y defensa.';
-  $$('[data-sort]').forEach(b=>b.onclick=()=>{ direction = sort === b.dataset.sort ? -direction : -1; sort = b.dataset.sort; renderTable(); });
+  $$('[data-sort]').forEach(b=>b.onclick=()=>{ direction = sort === b.dataset.sort ? -direction : b.dataset.sort==='leaguePosition'?1:-1; sort = b.dataset.sort; renderTable(); });
   $$('[data-detail]').forEach(b=>b.onclick=()=>detail(b.dataset.detail,isTeamView()));
   bindHelp();
 }
@@ -458,8 +472,8 @@ function renderRankingPreviews(){
     const summary=p=>mid?unitSummary(p,mid):squad(p),score=p=>GradaScores.value(scoreModel,p,def);
     const ranked=records.filter(p=>GradaScores.eligible(scoreModel,p,def)).sort((a,b)=>score(b)-score(a)||a.name.localeCompare(b.name)).slice(0,5);
     $(target).innerHTML=ranked.map((p,i)=>{
-      const coverage=sum?summary(p):null,caption=sum?coverage.validPlayers+' / '+coverage.totalPlayers+' jugadores ponderados':(p.pos==='MED'||radarProfiles.get(p).profileKey==='DEF_FB'?radarProfiles.get(p).profileLabel:p.pos);
-      return '<div class="rank"><span class="ranknum">'+(i+1)+'</span><div class="rankname"><button class="namebtn" data-open-ranking="'+key+'" data-preview-id="'+esc(p.id)+'">'+(sum?GradaBranding.teamLabel(p):esc(p.name))+'</button><small>'+[p.league?GradaBranding.leagueLabel(p.league_key,p.league):'',sum?'':GradaBranding.playerClub(p,teams(),{size:'xs'}),esc(caption)].filter(Boolean).join(' · ')+'</small></div><div class="rankscore">'+new Intl.NumberFormat('es-ES',{minimumFractionDigits:3,maximumFractionDigits:3}).format(score(p))+'<small class="rank-score-label">'+(sum?'Score ponderado':def.kind==='player'?'Score de jugador':'Score 0–1')+'</small></div></div>';
+      const standing=sum?teamStanding(p):null,coverage=sum?summary(p):null,caption=sum?coverage.validPlayers+' / '+coverage.totalPlayers+' jugadores ponderados':(p.pos==='MED'||radarProfiles.get(p).profileKey==='DEF_FB'?radarProfiles.get(p).profileLabel:p.pos);
+      return '<div class="rank"><span class="ranknum">'+(i+1)+'</span><div class="rankname"><button class="namebtn" data-open-ranking="'+key+'" data-preview-id="'+esc(p.id)+'">'+(sum?GradaBranding.teamLabel(p):esc(p.name))+'</button><small>'+[p.league?GradaBranding.leagueLabel(p.league_key,p.league):'',sum?'':GradaBranding.playerClub(p,teams(),{size:'xs'}),sum?(standing?'<span title="'+esc(standingContext(standing))+'">'+esc(standing.position+'.º en '+standing.competition)+'</span>':'Puesto en liga: —'):'',esc(caption)].filter(Boolean).join(' · ')+'</small></div><div class="rankscore">'+new Intl.NumberFormat('es-ES',{minimumFractionDigits:3,maximumFractionDigits:3}).format(score(p))+'<small class="rank-score-label">'+(sum?'Score ponderado':def.kind==='player'?'Score de jugador':'Score 0–1')+'</small></div></div>';
     }).join('')+(ranked.length?'':'<p class="empty">Sin candidatos con scores válidos y muestra suficiente.</p>')+'<button class="linkbtn" data-open-ranking="'+key+'" '+(!loaded?'disabled':'')+'>Ver ranking completo →</button>';
   }
   $$('#overview [data-open-ranking]').forEach(button=>button.onclick=()=>openRanking(button.dataset.openRanking,button.dataset.previewId));
@@ -477,17 +491,7 @@ function dashboard() {
   const values = [['Goles',GradaMetrics.total(ts,'goals'),'Marcadores de equipos'],['Goles esperados · xG',GradaMetrics.total(ts,'xg'),'xG de los equipos'],['Asistencias',GradaMetrics.total(ps,'assists'),'Asistencias publicadas'],['Paradas',GradaMetrics.total(ps.filter(p=>p.pos==='POR'||GradaMetrics.number(p.saves)),'saves'),'Paradas publicadas']];
   $('#cards').innerHTML = values.map(([title,total,note])=>'<div class="card"><div class="label">'+title+'</div><strong>'+(total.value===null?'—':new Intl.NumberFormat('es-ES',{maximumFractionDigits:1}).format(total.value))+'</strong><small>'+note+' · '+(total.complete?'suma':'subtotal parcial')+' · '+total.known+'/'+total.total+' registros con dato</small></div>').join('');
   renderRankingPreviews();
-  const matches = loaded ? data.matches || [] : [];
-  if (!matches.length) {
-    $('#chart').innerHTML = '<p class="empty">'+(isLive()?'Esta consulta ofrece estadísticas de temporada, sin serie de partidos ni xG.':'Esta captura no incluye una serie de xG por partido. Puedes consultar los totales de los equipos.')+'</p>';
-    $('#insight').textContent = isLive()?'Selecciona Mundial 2022 para explorar los xG de StatsBomb.':'No se muestran estimaciones sin una fuente de datos.';
-    return;
-  }
-  let goals = 0, expected = 0;
-  const points = matches.map(m=>{ goals += m.home_goals+m.away_goals; expected += m.home_xg+m.away_xg; return [goals,expected]; });
-  const max = Math.ceil(Math.max(goals,expected)/10)*10 || 10, px = i=>35+(points.length === 1?0:i/(points.length-1)*470), py = y=>175-y/max*150;
-  $('#chart').innerHTML = '<svg viewBox="0 0 540 210" role="img" aria-label="Goles y xG acumulados de los partidos importados">'+[0,1,2,3].map(i=>'<line x1="35" x2="505" y1="'+py(max*i/3)+'" y2="'+py(max*i/3)+'" stroke="#dce0e3"/><text x="2" y="'+(py(max*i/3)+4)+'">'+Math.round(max*i/3)+'</text>').join('')+'<polyline points="'+points.map((v,i)=>px(i)+','+py(v[1])).join(' ')+'" fill="none" stroke="#8f99a4" stroke-width="2" stroke-dasharray="5 5"/><polyline points="'+points.map((v,i)=>px(i)+','+py(v[0])).join(' ')+'" fill="none" stroke="#c9182b" stroke-width="2.5"/><text x="35" y="202">Partido 1</text><text x="430" y="202">Partido '+matches.length+'</text></svg>';
-  $('#insight').textContent = matches.length+' partidos importados · '+new Intl.NumberFormat('es-ES',{maximumFractionDigits:1}).format(goals-expected)+' goles respecto al xG. Tandas excluidas.';
+
 }
 function renderCompare() {
   const a = players();
@@ -747,7 +751,7 @@ const terms = [
 function renderTerms(){
   const concepts=terms.map(item=>{let t=[...item];if(t[0].startsWith('xG ·'))t[1]=description('xg');if(t[0]==='xA derivada de tiros')t=['xA · Asistencias esperadas',description('xa')];return '<article class="panel"><h2 class="detailtitle">'+esc(t[0])+'</h2><p>'+esc(t[1])+'</p></article>';}).join('');
   const fields=(keys,team)=>[...new Set(keys)].filter(k=>descriptions[k]).map(k=>'<div><dt>'+esc(k==='rank'?'Puesto (#)':columnLabel(k,team))+'</dt><dd>'+esc(description(k,team))+'</dd></div>').join('');
-  $('#terms').innerHTML=concepts+'<section class="panel glossary-definitions"><h2>Definiciones completas de las columnas</h2><p>Las ayudas de tabla son breves. Aquí puedes consultar las fórmulas, fuentes, muestras y límites.</p><details><summary>Columnas de jugadores</summary><dl>'+fields(['radarArea','rank',...Object.keys(labels).filter(k=>!squadMetricKeys.has(k))],false)+'</dl></details><details><summary>Columnas de equipos y líneas</summary><dl>'+fields(['teamArea','rank','name','league',...teamkeys],true)+'</dl></details></section>';
+  $('#terms').innerHTML=concepts+'<section class="panel glossary-definitions"><h2>Definiciones completas de las columnas</h2><p>Las ayudas de tabla son breves. Aquí puedes consultar las fórmulas, fuentes, muestras y límites.</p><details><summary>Columnas de jugadores</summary><dl>'+fields(['radarArea','rank',...Object.keys(labels).filter(k=>k!=='leaguePosition'&&!squadMetricKeys.has(k))],false)+'</dl></details><details><summary>Columnas de equipos y líneas</summary><dl>'+fields(['teamArea','rank','name','league',...teamkeys],true)+'</dl></details></section>';
 }
 $('#ranking-profile').innerHTML=[['player','Jugadores'],['team','Equipos']].map(([kind,label])=>'<optgroup label="'+label+'">'+GradaRadar.rankingDefinitions.filter(d=>d.kind===kind).map(d=>'<option value="'+d.key+'">'+esc(d.label)+'</option>').join('')+'</optgroup>').join('');
 $('#ranking-profile').onchange=()=>{$('#rolefilter').value='';rankingProfile=$('#ranking-profile').value;rankingMinimum=GradaRadar.definition(rankingProfile).minimum;$('#ranking-min').value=rankingMinimum;navigate('rankings',false);};
@@ -883,10 +887,11 @@ async function retryLeagueLoads(){
 $('#load-retry').onclick=retryLeagueLoads;
 async function start(){
   try{
+    const standingsReady=GradaStandings.ready();
     await GradaLeagues.ready;applyData(null);updateLeagueOptions();
     let storage;try{storage=window.localStorage;}catch(_){}
     const cleaned=captureStore.prune(GradaLeagues.list().map(l=>l.id),storage);
-    await loadLeagues(GradaLeagues.list().map(l=>l.id));
+    await Promise.all([standingsReady,loadLeagues(GradaLeagues.list().map(l=>l.id))]);
     const requestedLeague=initialQuery.get('liga');if(datasets.has(requestedLeague)||['all','leagues','europe-top7'].includes(requestedLeague))currentLeague=requestedLeague;
     if(datasets.size)activateLeague(isLeagueGroup()||datasets.has(currentLeague)?currentLeague:GradaLeagues.list().find(l=>datasets.has(l.id)).id);
     const summary=loadingSummary();finishLoadingProgress(datasets.size+'/'+GradaLeagues.list().length+' competiciones disponibles',summary);

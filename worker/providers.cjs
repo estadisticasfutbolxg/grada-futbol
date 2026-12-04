@@ -1,7 +1,7 @@
 'use strict';
 // Same public rankings, formats and source denominators as the Python importers.
 const leagues=require('../dist/leagues.js'),fotmob=require('../dist/fotmob.js'),understat=require('../dist/understat.js');
-const positionsAPI=require('../dist/positions.js');
+const positionsAPI=require('../dist/positions.js'),standings=require('../dist/standings.js');
 const LIMIT=8*1024*1024;
 const extra={
  lbp_total:[['lineBreakingPasses','substatValue','number']],effective_clearance:[['clearances','substatValue','number']],outfielder_block:[['blocks','substatValue','number']],total_high_claim:[['highClaims','substatValue','number']],total_keeper_sweeper:[['sweeperActions','substatValue','number']],saves:[['saves','substatValue','number']],goals_conceded:[['conceded','substatValue','number']],
@@ -87,6 +87,7 @@ function buildFotmob(pages,league){
   const t=teamsById.get(String(row.id)),score=String(row.scoresStr).match(/^(\d+)-(\d+)$/),gp=number(row.played,{integer:true});
   if(!t||!score||gp>leagues.teamMatchLimit(league))throw new Error('Clasificación inválida.');
   Object.assign(t,{matches:gp,minutes:gp*90,points:number(row.pts,{integer:true,signed:true}),goals:Number(score[1]),conceded:Number(score[2]),xg:null,xga:null,clean:null,bigChances:null,shotsOnTargetPerMatch:null,possession:null,metricContexts:{}});
+  Object.assign(t,standings.attach(t,league.id,'FotMob',row.idx,pages.overview.captured_at));
   for(const key of ['matches','minutes','points','goals','conceded'])t.metricContexts[key]={...context(t,'overview'),minutes_captured_at:pages.overview.captured_at};
  }
  function assignTeam(t,key,value,stat){t[key]=value;t.metricContexts[key]={...context(t,stat),minutes_captured_at:pages.overview.captured_at};}
