@@ -14,7 +14,9 @@ Todos los titulares pesan 1/11. Los minutos solo verifican el mínimo de 200 de 
 
 Los candidatos se toman de los conjuntos domésticos originales y se enlazan con el modelo común mediante ID FotMob verificado, sin unir nombres. Así se conserva la liga y el club de cada registro, aunque la ficha de temporada reúna varias competiciones. Cada liga se calcula con sus candidatos; el conjunto global deduplica personas y conserva una ficha doméstica de forma determinista, sin escoger el score más alto. Identidades incompatibles de portero/jugador de campo se excluyen.
 
-Cada jugador mantiene el mismo score de temporada, perfil y mínimo que su ficha; no se recalcula con referencia exclusiva de su liga o del XI. El ranking usa score primero. Las fichas muestran escudo del club, puesto propuesto y score; se puede abrir el detalle del jugador. Una liga ausente o sin suficientes puestos se declara explícitamente. El global indica cuántas de las catorce ligas están disponibles y sigue siendo parcial si faltan capturas.
+Cada jugador mantiene el mismo score de temporada, perfil y mínimo que su ficha; no se recalcula con referencia exclusiva de su liga o del XI. El ranking usa score primero. Las fichas muestran escudo del club, nacionalidad deportiva (bandera y nombre), puesto propuesto y score; se puede abrir el detalle del jugador. Una liga ausente o sin suficientes puestos se declara explícitamente. El global indica cuántas de las catorce ligas están disponibles y sigue siendo parcial si faltan capturas.
+
+La nacionalidad aparece también en la tabla de jugadores y encaje, junto al club. Usa el país deportivo verificado de la ficha doméstica representativa de FotMob, con su identidad, club y liga originales. No se toma del nombre ni de la liga y no se sustituye por la ficha canónica de otro club. Si no está publicada o no se puede validar, aparece `—`; el jugador sigue siendo candidato y conserva su score. No acredita elegibilidad o convocatoria internacional.
 
 ## Actualización y límites
 
