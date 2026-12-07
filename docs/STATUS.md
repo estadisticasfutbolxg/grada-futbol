@@ -1,5 +1,13 @@
 # Estado comprobado de GRADA
 
+## Nacionalidad junto al club en Onces ideales · publicación privada verificada · 7 de diciembre de 2026
+
+Los onces de liga, global y club muestran **bandera y nombre del país deportivo** bajo el jugador, conservando el escudo del club. El detalle de jugadores incorpora Nacionalidad, con score primero. Se usa el país FotMob verificado de la ficha doméstica representativa; ausente o incompatible queda `—` sin excluir al candidato ni tomar el país de otra ficha canónica. Texto largo ajustable a la tarjeta. [Contrato](IDEAL.md).
+
+Sin descargas ni cambios en estadísticas, bases, candidatos, asignador, formaciones, pesos o scores. 52 archivos Node, ocho casos de Onces ideales incluidos, ESLint, documentación y diff correctos; CI completo y revisión técnica cruzada sin bloqueantes. VM/DOM del Worker exacto: quince onces/165 plazas con país, once de Real Madrid, navegación a ficha y presentación habitual de Selecciones verificados; referencia 6.537 jugadores y 34 capturas con máximo seis consultas simultáneas. Sin QA visual de navegador disponible. [Evidencia](../loop/tasks/20261207-codex-ideal-nationality.md).
+
+[PR #103](https://github.com/estadisticasfutbolxg/grada-futbol/pull/103) integrado con CI correcto. **v54**, fuente `3064eb7dfd26490491f7f1b3c26003f0b6cc9ebf`, despliegue `appgdep_6b16b47856a88191afd925a7d1ffbb79` succeeded; Worker SHA256 `7a5f69be6db34f3ea2074fb56f8797ae724bd1e3a26256baa7a074c715946883`. HTTP: HTML/bundle/CSS exactos con nuevo renderer, 34 capturas y cuatro informes intactos, 48 rutas retiradas 400/404 y actualización sin identidad 401. Solo propietario, política revisión 3 y entorno revisión 1 conservados.
+
 ## Puesto en liga en equipos y portada sin gráfico goles/xG · publicación privada verificada · 4 de diciembre de 2026
 
 Las tablas y rankings de equipos incorporan **Puesto en liga**, separado del número de orden GRADA, con el score primero. Orden ascendente al pulsar la columna, ordinal y fuente/fecha propios; también aparece en los resúmenes de portada y fichas. Al incluir torneos se conserva la liga doméstica. Los 236 clubes de las 14 ligas tienen puesto; 38 exclusivos de UEFA mantienen `—`. Se retiran el gráfico acumulado de goles frente a xG, su renderer y estilos exclusivos. [Contrato y reproducción](STANDINGS.md).
