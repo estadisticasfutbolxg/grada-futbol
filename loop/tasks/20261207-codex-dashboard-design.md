@@ -18,3 +18,8 @@ Hasta 1.100 px, navegación horizontal desplazable y contenido a ancho completo;
 ## Validación
 
 53 archivos Node y ESLint correctos. Siete pares de colores de textos principales comprobados por luminancia: contraste entre 4,64:1 y 11,74:1; no equivale a una auditoría de accesibilidad completa. Revisión estática de selectores, cascada, anchos y límites responsive. No hay navegador/CUA ni portal configurado en el entorno: no se afirma QA visual ni de layout real. Build y VM/DOM del Worker final correctos: nuevo encabezado/tema y límites responsive presentes en los activos, 17 competiciones/34 capturas, referencia 6.537 jugadores y los ocho líderes/rankings/navegación conservados. JavaScript del navegador idéntico por SHA256 `fd67883b81314ddfc12c85b8a758f0bc7b4ef6ac32edc248cc8763938caff603`. Worker `e7838824158a255299ceffeb11fdf9582fe856d3f7902add188970e5e71f9ff8`. Publicación pendiente. Sin nuevas descargas de jugadores ni partidos.
+
+
+## Revisión de la captura de Sites
+
+La captura nativa de v57 (1.200×750) permite revisar la cabecera y la navegación de escritorio. Se observa un bloque de filtros demasiado alto por una regla antigua que daba toda la fila a la cobertura. Se compacta la fila de país/liga/temporada/cobertura en anchos grandes, manteniendo el ajuste en móvil, para subir las cifras principales. No equivale a una prueba interactiva o móvil.

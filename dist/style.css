@@ -499,3 +499,12 @@ footer{margin-top:36px;border-color:#d5e1d8;color:var(--muted);font-size:12px}
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:0s!important;transition:none!important}}
 @media print{body>aside,main>header{display:none}body>main{margin:0}.content{padding:0}.intro{box-shadow:none;background:#fff;color:#18382b}.intro h1,.intro p{color:#18382b}.intro:before,.intro:after,.intro-kicker{display:none}}
+
+/* Keep the league tools in one row on wide screens, above the key figures. */
+.filters{flex-wrap:wrap}
+.filters>.league-choice{width:auto;display:flex;align-items:center;flex-wrap:nowrap;gap:14px;flex:0 1 auto}
+.filters #league-country{flex:none}
+.filters #league{width:200px;min-width:170px;max-width:100%;margin:0}
+.filters>.scope{flex-basis:auto;width:auto;margin-left:auto;max-width:240px;white-space:normal;line-height:1.5}
+@media(max-width:820px){.filters>.scope{display:none}}
+@media(max-width:560px){.filters>.league-choice{width:100%;flex-wrap:wrap;gap:8px}.filters #league-country{flex-basis:100%}.filters #league{flex:1 1 100%;min-width:0;width:100%}.filters #season{width:100%;max-width:none}}
