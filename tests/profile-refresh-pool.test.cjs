@@ -3,7 +3,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),refresh=req
 const data=n=>({players:Array.from({length:n},(_,i)=>({id:String(i+1)}))});
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const response=ids=>new Response(JSON.stringify({profiles:ids.map(id=>({id,values:{goals:0}}))}));
-test('profile batches overlap within two-request bound and return the original player order',async()=>{
+test('profile batches overlap within three-request bound and return the original player order',async()=>{
  const rows=data(31),queries=[],progress=[];let active=0,max=0,releaseSlow;
  const slow=new Promise(resolve=>{releaseSlow=resolve;});
  const result=await refresh.loadProfiles(rows,league,{fetchImpl:async url=>{
@@ -13,7 +13,7 @@ test('profile batches overlap within two-request bound and return the original p
   else await tick();
   active--;return response([...ids].reverse());
  },onProgress:(done,total)=>progress.push([done,total])});
- assert.equal(max,2);assert.equal(queries.length,6);assert(queries.every(ids=>ids.length<=6));
+ assert.equal(max,3);assert.equal(queries.length,6);assert(queries.every(ids=>ids.length<=6));
  assert.deepEqual(result.map(p=>p.id),rows.players.map(p=>p.id));assert(result.every(p=>p.values.goals===0));
  assert.deepEqual(progress[0],[6,31]);assert.deepEqual(progress.at(-1),[31,31]);
  assert(progress.every((p,i)=>p[1]===31&&(!i||p[0]>progress[i-1][0])));

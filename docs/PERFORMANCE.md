@@ -62,3 +62,15 @@ python scripts/build_worker.py
 ```
 
 Sin `--baseline-root` mide solo el código actual. Si se aporta una base, una diferencia en salidas, informes o capturas hace fallar la comprobación. [Evidencia y entrega](../loop/tasks/20261121-codex-loading-refresh-performance.md).
+
+## Carga de capturas: seis ligas en paralelo · 7 de diciembre de 2026
+
+El controlador carga hasta seis ligas a la vez (doce solicitudes de fuentes), frente a tres. Se mantienen los reintentos, mutex, validación, cobertura y recuperación; el Worker conserva su límite de dos descompresiones. La consulta de fuentes conserva sus límites; el pool de fichas se detalla a continuación. El volumen transferido no cambia.
+
+Con el controlador real, 17 ligas y una latencia simulada de 40 ms por liga, se observaron 243 ms antes y 122 ms después, con las 17 ligas incorporadas. La mejora depende de red y dispositivo: no representa tiempos de proveedores ni una reducción demostrada de CPU. Una microoptimización de nombres se descartó al no aportar una mejora reproducible.
+
+### Botón de actualizar: tres peticiones de fichas concurrentes
+
+Tras la aclaración del usuario, el pool de fichas FotMob pasa de dos a tres lotes concurrentes después de comprobar el primero. Cada petición sigue conteniendo como máximo seis fichas por el límite de subpeticiones del Worker. Se conservan el orden, la caché, la deduplicación, el respaldo individual de tres y la parada ante 401/403/429.
+
+Prueba del cliente con 96 fichas, 16 peticiones y 15 ms simulados por respuesta: después del calentamiento, 141 ms con dos lotes frente a 96 ms con tres. Misma cobertura y número de peticiones; es una simulación, no una descarga de FotMob ni una promesa de ese tiempo en producción.
