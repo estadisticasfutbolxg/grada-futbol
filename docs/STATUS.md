@@ -1,5 +1,13 @@
 # Estado comprobado de GRADA
 
+## Más líderes por 90 minutos · publicación privada · 7 de diciembre de 2026
+
+Portada: regates completados, entradas, intercepciones, recuperaciones, despejes, bloqueos, ocasiones creadas y pases rompelíneas, todos por 90. Usan sus minutos propios o su tasa publicada verificada, con mínimo ajustable de campo. Cada tarjeta abre la lista completa con la misma muestra y orden por KPI; score primero y sin duplicar la misma tasa. Ceros publicados válidos, ausencias explícitas, porteros excluidos. [Definición](ROLES_METRICS.md).
+
+53 archivos Node, ESLint, documentación y diff correctos; CI completo correcto. Pruebas nuevas para minutos/tasas propios, cero/ausente y apertura/orden de las ocho listas. VM/DOM del Worker final con capturas reales: ocho tarjetas/listas, control de minutos y score primero verificados; referencia 6.537 jugadores y entre 1.949 y 2.512 candidatos por categoría en la selección de ligas. Comparación de 8.072 scores: cero diferencias, 4.110 canónicos válidos. Sin QA visual disponible. [Evidencia](../loop/tasks/20261207-codex-more-per90-leaders.md).
+
+[PR #107](https://github.com/estadisticasfutbolxg/grada-futbol/pull/107) integrado. **v56**, fuente `bb06e157e079f884c79459f13eda3f00cf739a30`, despliegue `appgdep_6b16e1ee31c88191927416f89e58dd1c` succeeded; Worker `8bfdb7a068cbbc52facd8ee3b3cc770868760b01f6ede2de20e22551de9752c3`. HTTP: activos exactos, 34 capturas y cuatro informes intactos, 48 rutas retiradas 400/404, actualización sin identidad 401. Solo propietario, política revisión 3 y entorno revisión 1 conservados. Sin descargas ni cambios en estadísticas, bases, fuentes o pesos.
+
 ## Actualización de fichas paralela y porcentajes del score · publicación privada · 7 de diciembre de 2026
 
 El botón de actualizar abre hasta tres lotes concurrentes de seis fichas FotMob, antes dos, tras comprobar el primero: hasta dieciocho fichas en vuelo por liga. Conserva autenticación, caché/TTL, deduplicación, orden, ceros, progreso, pausa ante 401/403/429 y respaldo individual de tres. El límite de seis por petición se mantiene por las subpeticiones del Worker. Con 96 fichas y 15 ms simulados por respuesta, tras calentamiento: 141→96 ms, mismas 16 peticiones; no es una medición de Internet. También se carga inicialmente hasta seis ligas simultáneas frente a tres, con máximo doce solicitudes y dos descompresiones en el servidor. [Medición y límites](PERFORMANCE.md).
