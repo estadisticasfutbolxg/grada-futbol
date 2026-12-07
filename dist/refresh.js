@@ -88,13 +88,13 @@
     complete(rows);
    }catch(_){fallback.push(...rows);}
   }
-  // Probe compatibility/auth once before opening two requests concurrently.
+  // Probe compatibility/auth once before opening three requests concurrently.
   // A failed batch still gets the same individual coverage as the old path.
   if(batches.length)await batch(batches[0]);
   let cursor=1;
   async function worker(){while(cursor<batches.length)await batch(batches[cursor++]);}
-  await Promise.all(Array.from({length:Math.min(2,Math.max(0,batches.length-1))},worker));
-  // One shared pool bounds fallback requests even when both batches failed.
+  await Promise.all(Array.from({length:Math.min(3,Math.max(0,batches.length-1))},worker));
+  // One shared pool bounds fallback requests even when multiple batches failed.
   cursor=0;
   async function single(){while(cursor<fallback.length){const row=fallback[cursor++];
    if(!blocked)try{
