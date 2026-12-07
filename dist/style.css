@@ -363,3 +363,5 @@ aside{overflow-x:auto}
 
 /* The touch-controlled scatter must fit its frame; comparisons may scroll. */
 .distribution-scatter{min-width:0}.chart-zoom-controls span{line-height:1.6}.distribution-window-list .namebtn{min-height:36px}
+
+.score-coverage-percent{display:block;font-size:14px;color:#51665a;margin-top:4px}

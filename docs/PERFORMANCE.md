@@ -62,3 +62,9 @@ python scripts/build_worker.py
 ```
 
 Sin `--baseline-root` mide solo el código actual. Si se aporta una base, una diferencia en salidas, informes o capturas hace fallar la comprobación. [Evidencia y entrega](../loop/tasks/20261121-codex-loading-refresh-performance.md).
+
+## Carga de capturas: seis ligas en paralelo · 7 de diciembre de 2026
+
+El controlador carga hasta seis ligas a la vez (doce solicitudes de fuentes), frente a tres. Se mantienen los reintentos, mutex, validación, cobertura y recuperación; el Worker conserva su límite de dos descompresiones. La actualización general conserva sus límites anteriores. El volumen transferido no cambia.
+
+Con el controlador real, 17 ligas y una latencia simulada de 40 ms por liga, se observaron 243 ms antes y 122 ms después, con las 17 ligas incorporadas. La mejora depende de red y dispositivo: no representa tiempos de proveedores ni una reducción demostrada de CPU. Una microoptimización de nombres se descartó al no aportar una mejora reproducible.
