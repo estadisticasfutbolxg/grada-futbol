@@ -61,7 +61,7 @@
   if(!group)return '<p class="empty">No hay competición seleccionada.</p>';
   const global=group.id==='leagues',coverage=model.coverage;
   const note=global&&coverage.availableLeagues<coverage.expectedLeagues?'<p class="nation-warning">Ámbito parcial: '+coverage.availableLeagues+'/'+coverage.expectedLeagues+' ligas cargadas. El once global puede cambiar al recuperar las pendientes.</p>':!group.available?'<p class="nation-warning">Esta liga todavía no se ha cargado. Reintenta las competiciones pendientes para incluir sus jugadores.</p>':'';
-  return note+nations.lineup(group,model,{title:group.name,league:group.club?null:global?null:group.id,scopeLabel:'este once',contextNote:group.club?'Solo jugadores de este equipo en la liga. Cada uno mantiene su score de toda la temporada.':'Jugadores de las ligas cargadas. Cada uno mantiene su score de toda la temporada, incluidos los torneos. No se ajusta la dificultad entre ligas.'});
+  return note+nations.lineup(group,model,{title:group.name,showNationality:true,league:group.club?null:global?null:group.id,scopeLabel:'este once',contextNote:group.club?'Solo jugadores de este equipo en la liga. Cada uno mantiene su score de toda la temporada.':'Jugadores de las ligas cargadas. Cada uno mantiene su score de toda la temporada, incluidos los torneos. No se ajusta la dificultad entre ligas.'});
  }
  const api={method,build,clubs,club,options,ranking,lineup};if(node)module.exports=api;else root.GradaIdeal=api;
 })(typeof window==='object'?window:globalThis);

@@ -62,3 +62,21 @@ test('club XI restricts candidates to their exact domestic club and caches only 
  assert.deepEqual(ideal.clubs(model,'laliga').map(t=>t.name),['Águilas','Club 101']);assert.equal(ideal.clubs(model,'portugal').length,0);assert(ideal.lineup(club,model).includes('Solo jugadores de este equipo'));
  f.model.players.get(f.canonical[0]).score=null;const refreshed=ideal.build(f.model,{datasets:f.datasets}),pending=ideal.club(refreshed,club.id);assert.notEqual(pending,club);assert(!pending.complete);assert.equal(pending.score,null);
 });
+test('ideal cards and roster show verified domestic nationality without changing the XI or requiring a country',()=>{
+ const f=fixture(),before=ideal.build(f.model,{datasets:f.datasets}).groups[0];
+ const country=(raw,code,name)=>({code,name,nationalTeamId:'6720',context:{...raw.tacticalContext,kind:'profile_country',url:'https://www.fotmob.com/players/'+raw.id+'/player'}});
+ const keeper=f.rows[0].player.sourceRecords.FotMob,left=f.rows[1].player.sourceRecords.FotMob;
+ keeper.nationality=country(keeper,'ESP','Spain');left.nationality=country(left,'BRA','Brazil');
+ const invalid=f.rows[2].player.sourceRecords.FotMob;invalid.nationality=country(invalid,'FRA','France');invalid.nationality.context.team_id='999';
+ // The canonical record can have another club/country context. It must not fill
+ // a missing nationality in the original domestic candidate chosen for this XI.
+ f.canonical[3].sourceRecords=structuredClone(f.canonical[3].sourceRecords);const canonical=f.canonical[3].sourceRecords.FotMob;canonical.nationality=country(canonical,'ARG','Argentina');
+ const model=ideal.build(f.model,{datasets:f.datasets}),global=model.groups[0];
+ assert.equal(global.score,before.score);assert.equal(global.formation,before.formation);assert.deepEqual(global.slots.map(s=>s.candidate.person),before.slots.map(s=>s.candidate.person));
+ for(const group of [global,model.groups.find(g=>g.id==='laliga'),ideal.club(model,'laliga:combined:101')]){
+  const html=ideal.lineup(group,model);assert(group.complete);assert.equal(group.selected,11);assert.equal((html.match(/class="nation-club"/g)||[]).length,11);assert.equal((html.match(/class="nation-nationality"/g)||[]).length,11);
+  assert.equal((html.slice(html.indexOf('class="nation-pitch"')).match(/src="\/assets\/flags\/es.svg"/g)||[]).length,2);assert.equal((html.match(/>España<\/span>/g)||[]).length,2);assert.equal((html.match(/>Brasil<\/span>/g)||[]).length,2);assert(html.includes('🇧🇷'));assert(!html.includes('Francia'));assert(!html.includes('Argentina'));
+  const roster=html.split('<summary>Por qué este once')[1];assert.match(roster,/<th scope="col">Score<\/th>/);assert.match(roster,/<th scope="col">Club<\/th><th scope="col">Nacionalidad<\/th>/);assert.equal((html.match(/Sin país deportivo publicado para esta identidad y club/g)||[]).length,18);
+ }
+ const originalView=require('../dist/nations').lineup(global,model);assert(!originalView.includes('nation-nationality'));assert(!originalView.includes('<th scope="col">Nacionalidad</th>'));
+});

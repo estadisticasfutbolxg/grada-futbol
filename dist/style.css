@@ -284,6 +284,10 @@ footer{flex-wrap:wrap}
 .nation-player{display:grid;align-content:start;gap:6px;width:100%;height:100%;min-height:96px;padding:10px 7px;border:1px solid #ffffff65;border-radius:8px;background:#f8fbf5;color:#193c2b;font:inherit;cursor:pointer;text-align:center}
 .nation-player>b{font-size:19px;font-variant-numeric:tabular-nums}
 .nation-player-name{font-size:14px;font-weight:650;overflow-wrap:anywhere}
+.nation-nationality{display:flex;justify-content:center;min-width:0;color:#526c5a}
+.nation-nationality .country-identity{white-space:normal;justify-content:center;gap:.3rem;max-width:100%;overflow-wrap:anywhere}
+.nation-nationality .country-identity>span:last-child{min-width:0}
+.nation-nationality .national-flag{flex:none}
 .nation-player>small{font-size:12px;color:#526c5a}
 .nation-vacant{background:#ffffff12;border-style:dashed;color:#fff;cursor:default}
 .nation-vacant>small{color:#e2ece3}
