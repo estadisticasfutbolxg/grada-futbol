@@ -116,6 +116,13 @@ Object.assign(descriptions,GradaFotmob.descriptions,{
   radarArea:'Score de temporada entre 0 y 1. El área del radar es la media de r[i] × r[i+1], con r = percentil ÷ 100 y cierre del último eje con el primero. El radar visual conserva el perfil completo, con goles y asistencias en todas las posiciones de campo. Para el cálculo se seleccionan primero los ejes originales (sin sustituirlos por métricas de respaldo), se toma el área de sus ejes no ofensivos y se combina con goles, asistencias, xG y xA por 90. Las métricas ofensivas se cuentan una sola vez; el área del polígono visual completo no es el score. Cada métrica usa minutos propios y el cuadrado del percentil (dividido por 100) frente a su posición, con referencias separadas para laterales y otros defensas. El peso del bloque procede de la magnitud de los coeficientes estandarizados Fantasy de LaLiga del 26 de noviembre de 2026, dividida por la suma de magnitudes de todos los predictores del perfil. Cada métrica tiene peso propio: el total aproximado es 25,6 % DEF, 37,4 % laterales, 29,7 % MED generales, 26,3 % MED defensivos, 19,3 % MED ofensivos y 30,1 % delanteros. Aplicación por perfil a todas las ligas, sin calibración específica fuera de LaLiga. Se usan magnitudes positivas; el resto conserva el radar no ofensivo. Actualizar estadísticas no reentrena ni cambia estos pesos. El peso de una métrica sin muestra válida pasa al radar. Juego limpio ajusta la base con una penalización relativa de 0,10 × (amarillas + 10 × rojas) × 90 / minutos propios, hasta un score mínimo de 0. Se añade 0,50 × penaltis cometidos × 90 / minutos propios suficientes. Un penalti pesa cinco amarillas; su muestra es independiente de las tarjetas. Sin dato no se retira el score ni se presupone cero. Los totales no permiten enlazar penalti y tarjeta de la misma acción. El score usa la referencia común de ligas y torneos cargados en todas las vistas.',
   prevented:'Goles evitados publicados por FotMob: su comparación postiro entre goles esperados a puerta recibidos y goles encajados. Puede ser negativo. No se recalcula con goles de ESPN ni con xG de otros proveedores, y no se infiere PSxG a partir del redondeo.'
 });
+labels.tacklesPer90='Entradas /90 min';descriptions.tacklesPer90='Entradas registradas por el proveedor por 90 minutos de esa misma fuente. Usa el recuento y sus minutos o la tasa publicada; sin muestra válida, —.';
+labels.interceptionsPer90='Intercepciones /90 min';descriptions.interceptionsPer90='Pases rivales interceptados por 90 minutos de esa misma fuente. Usa el recuento y sus minutos o la tasa publicada; sin muestra válida, —.';
+labels.recoveriesPer90='Recuperaciones /90 min';descriptions.recoveriesPer90='Balones recuperados según el proveedor por 90 minutos de esa misma fuente. Usa el recuento y sus minutos o la tasa publicada; sin muestra válida, —.';
+labels.clearancesPer90='Despejes /90 min';descriptions.clearancesPer90='Despejes defensivos por 90 minutos de esa misma fuente. Usa el recuento y sus minutos o la tasa publicada; sin muestra válida, —.';
+labels.blocksPer90='Bloqueos /90 min';descriptions.blocksPer90='Bloqueos defensivos por 90 minutos de esa misma fuente. Usa el recuento y sus minutos o la tasa publicada; sin muestra válida, —.';
+labels.chancesCreatedPer90='Ocasiones creadas /90 min';descriptions.chancesCreatedPer90='Ocasiones de gol creadas por 90 minutos de esa misma fuente. Usa el recuento y sus minutos o la tasa publicada; sin muestra válida, —.';
+labels.lineBreakingPassesPer90='Pases rompelíneas /90 min';descriptions.lineBreakingPassesPer90='Pases que rompen una línea rival según FotMob por 90 minutos de esa misma fuente. Usa el recuento y sus minutos o la tasa publicada; sin muestra válida, —.';
 const rates = GradaMetrics.rates;
 const per90Columns={shots:'shotsPer90',goals:'goalsPer90',assists:'assistsPer90',saves:'savesPer90'};
 const playerkeys = ['xgPerShot','goalInvolvementsPer90','xgXaPer90','radarArea','matches','minutes','goals','assists','xg','xa','shots','shotsOnTarget','shotsPer90','goalsPerXg','assistsPerXa','conversion','delta','completedPer90','accuracy','recoveries','keypasses','tackles','interceptions',...GradaFotmob.fields.filter(k=>!['highClaims','sweeperActions','saves','conceded','penaltiesSaved','penaltiesFaced','clean','savepct','prevented'].includes(k))];
@@ -256,7 +263,7 @@ function columns() {
   if(isLeagueGroup()&&!base.includes('league'))base.splice(1,0,'league');
   for(const rule of numericRules())if(rule.value!==''&&labels[rule.key]&&!base.includes(rule.key))base.push(rule.key);
   if (labels[sort] && !base.includes(sort)) base.push(sort);
-  if(view!=='rankings'&&['goalsPer90','assistsPer90','savesPer90','completedPer90'].includes(sort)){base=base.filter(k=>k!==sort);base.splice(base.indexOf('name')+1,0,sort);}
+  if(view!=='rankings'&&isLeaderRate(sort)){base=base.filter(k=>k!==sort&&!(unit==='90'&&k===GradaMetrics.fixedRates[sort]));base.splice(base.indexOf('name')+1,0,sort);}
   if(!isTeamView())base.splice(Math.max(base.indexOf('team')+1,1),0,'nationality','tacticalRole');
   base=[...new Set(base)];
   const primary=isTeamView()?(view==='rankings'&&activeUnit()?GradaSquads.unitKeys[activeUnit()].area:'teamArea'):'radarArea';
@@ -406,7 +413,7 @@ window.addEventListener('resize',()=>hideHelp(true));
 document.addEventListener('scroll',()=>hideHelp(true),true);
 function renderTable() {
   if(view==='players')$('#tablesub').textContent=activeLeaderKey?'Ranking de '+labels[activeLeaderKey]+(activeLeaderKey==='savesPer90'?' · porteros':' · jugadores de campo')+'. Misma selección que en portada.':'Selecciona un nombre para ver su radar. Score entre 0 y 1; — = no disponible.';
-  const leaderRate=view==='players'&&activeLeaderKey&&Object.hasOwn(GradaMetrics.fixedRates,activeLeaderKey);
+  const leaderRate=view==='players'&&activeLeaderKey&&isLeaderRate(activeLeaderKey);
   $('#leader-kpi-filter').hidden=!leaderRate;
   if(leaderRate){$('#leader-kpi-min').value=leaderMinimum(activeLeaderKey);$('#leader-kpi-note').textContent=labels[activeLeaderKey]+' · minutos de la fuente de esta tasa. El mismo mínimo se aplica en portada.';}
   hideHelp(true);
@@ -441,7 +448,8 @@ function renderTable() {
   $$('[data-detail]').forEach(b=>b.onclick=()=>detail(b.dataset.detail,isTeamView()));
   bindHelp();
 }
-function leaderMinimum(key){return Object.hasOwn(GradaMetrics.fixedRates,key)?leaderMinimums[key==='savesPer90'?'saves':'field']:0;}
+function isLeaderRate(key){return Object.hasOwn(GradaMetrics.fixedRates,key)||key==='dribblesPer90';}
+function leaderMinimum(key){return isLeaderRate(key)?leaderMinimums[key==='savesPer90'?'saves':'field']:0;}
 function leaderEligible(player,key){
   if(key==='savesPer90'?player.pos!=='POR':player.pos==='POR')return false;
   if(GradaMetrics.metric(player,key,'total')===null)return false;
@@ -451,15 +459,15 @@ function leaderEligible(player,key){
 }
 function setLeaderMinimum(kind,value){if(!Object.hasOwn(leaderMinimums,kind))return;const minimum=Number(value);if(!Number.isFinite(minimum)||minimum<0)return;leaderMinimums[kind]=minimum;leaderMinimumEdited.add(kind);$('#leader-field-min').value=leaderMinimums.field;$('#leader-saves-min').value=leaderMinimums.saves;renderLeaders();renderTable();}
 function renderLeaders() {
-  const categories = [['Goles','goals'],['Goles /90 min','goalsPer90'],['Pases completados /90 min','completedPer90'],['Asistencias','assists'],['Asistencias /90 min','assistsPer90'],['Goles esperados','xg'],['xA','xa'],['Precisión de pase','accuracy'],['Paradas /90 min','savesPer90']];
+  const categories = [['Goles','goals'],['Goles /90 min','goalsPer90'],['Pases completados /90 min','completedPer90'],['Asistencias','assists'],['Asistencias /90 min','assistsPer90'],['Goles esperados','xg'],['xA','xa'],['Precisión de pase','accuracy'],['Paradas /90 min','savesPer90'],['Regates completados /90 min','dribblesPer90'],['Entradas /90 min', 'tacklesPer90'],['Intercepciones /90 min', 'interceptionsPer90'],['Recuperaciones /90 min', 'recoveriesPer90'],['Despejes /90 min', 'clearancesPer90'],['Bloqueos /90 min', 'blocksPer90'],['Ocasiones creadas /90 min', 'chancesCreatedPer90'],['Pases rompelíneas /90 min', 'lineBreakingPassesPer90']];
   $('#leaders').innerHTML = categories.map(([title,key])=>{
-    const value=p=>GradaMetrics.metric(p,key,'total'),rate=Object.hasOwn(GradaMetrics.fixedRates,key);
+    const value=p=>GradaMetrics.metric(p,key,'total'),rate=isLeaderRate(key);
     const list=players().filter(p=>leaderEligible(p,key)).sort((a,b)=>value(b)-value(a)||a.name.localeCompare(b.name)).slice(0,5);
     const format=p=>new Intl.NumberFormat('es-ES',{maximumFractionDigits:rate?2:['xg','xa','accuracy'].includes(key)?1:0}).format(value(p));
     return '<article class="leadercard" data-leader-key="'+key+'"><h3>'+esc(title)+'</h3>'+(rate?'<p class="leader-sample-note">Mínimo '+leaderMinimum(key)+' min de su fuente</p>':'')+list.map((p,i)=>{const context=GradaMetrics.context(p,key),minutes=rate?' · '+(Number.isFinite(context?.minutes)?new Intl.NumberFormat('es-ES').format(context.minutes)+' min de la tasa':'minutos no publicados'):'';return '<div class="leaderrow"><span class="leaderplace">'+(i+1)+'</span><button class="namebtn" data-leader-profile="'+esc(p.id)+'"><span class="initials">'+esc(initials(p.name))+'</span><span>'+esc(p.name)+'<small>'+GradaBranding.playerClub(p,teams(),{size:'xs'})+esc(minutes)+'</small></span></button><strong>'+format(p)+(key==='accuracy'?'%':'')+originMark(p,key)+'</strong></div>';}).join('')+(list.length?'':'<p class="empty">'+(loaded?'Sin datos con esta tasa y muestra mínima.':'Sin datos importados')+'</p>')+'<button class="leaderlink" data-leader-sort="'+key+'">Ver ranking →</button></article>';
   }).join('');
   $$('[data-leader-profile]').forEach(b=>b.onclick=()=>detail(b.dataset.leaderProfile,false));
-  $$('[data-leader-sort]').forEach(b=>b.onclick=()=>{sort=b.dataset.leaderSort;activeLeaderKey=sort;$('#rolefilter').value='';unit=Object.hasOwn(GradaMetrics.fixedRates,sort)?'90':'total';pos=sort==='savesPer90'?'POR':'Todos';direction=-1;$('#search').value='';clearClubSelection();$('#min-minutes').value='';$('#min-goals').value='';$('#metric-rules').innerHTML='';$('#add-rule').disabled=false;$$('[data-unit]').forEach(q=>q.classList.toggle('on',q.dataset.unit===unit));syncPositions();navigate('players');});
+  $$('[data-leader-sort]').forEach(b=>b.onclick=()=>{sort=b.dataset.leaderSort;activeLeaderKey=sort;$('#rolefilter').value='';unit=isLeaderRate(sort)?'90':'total';pos=sort==='savesPer90'?'POR':'Todos';direction=-1;$('#search').value='';clearClubSelection();$('#min-minutes').value='';$('#min-goals').value='';$('#metric-rules').innerHTML='';$('#add-rule').disabled=false;$$('[data-unit]').forEach(q=>q.classList.toggle('on',q.dataset.unit===unit));syncPositions();navigate('players');});
 }
 function openRanking(key,id=null){
   const def=GradaRadar.definition(key);rankingProfile=key;rankingMinimum=def.minimum;$('#ranking-min').value=rankingMinimum;$('#search').value='';clearClubSelection();$('#rolefilter').value='';$('#min-minutes').value='';$('#min-goals').value='';$('#metric-rules').innerHTML='';$('#add-rule').disabled=false;
