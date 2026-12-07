@@ -1,5 +1,13 @@
 # Estado comprobado de GRADA
 
+## Actualización de fichas paralela y porcentajes del score · publicación privada · 7 de diciembre de 2026
+
+El botón de actualizar abre hasta tres lotes concurrentes de seis fichas FotMob, antes dos, tras comprobar el primero: hasta dieciocho fichas en vuelo por liga. Conserva autenticación, caché/TTL, deduplicación, orden, ceros, progreso, pausa ante 401/403/429 y respaldo individual de tres. El límite de seis por petición se mantiene por las subpeticiones del Worker. Con 96 fichas y 15 ms simulados por respuesta, tras calentamiento: 141→96 ms, mismas 16 peticiones; no es una medición de Internet. También se carga inicialmente hasta seis ligas simultáneas frente a tres, con máximo doce solicitudes y dos descompresiones en el servidor. [Medición y límites](PERFORMANCE.md).
+
+Con score/Sin score muestran debajo el porcentaje sobre los jugadores seleccionados: un decimal, suma visible 100 % y `—` sin población. Sin cambios en estadísticas, bases, scores, mínimos o fuentes. 52 archivos Node, ESLint, documentación y diff correctos; CI completo correcto. VM/DOM del Worker final: 17 competiciones/34 capturas, referencia 6.537 jugadores, onces, porcentajes y navegación verificados. Sin QA visual ni medición real de proveedores. [Evidencia](../loop/tasks/20261207-codex-load-speed-percentages.md).
+
+[PR #105](https://github.com/estadisticasfutbolxg/grada-futbol/pull/105) integrado. **v55**, fuente `a21fa49b501958b488c6de8c5b07e6c86a21887f`, despliegue `appgdep_6b16bdcfd60081919a493749122ebc1e` succeeded; Worker `ad0c7c3063f1c2cb1b7f6fd7db547f506980a3f4fb19f0805658150bece142bb`. HTTP: activos exactos, 34 capturas y cuatro informes intactos, 48 rutas retiradas 400/404, actualización sin identidad 401. Solo propietario, política revisión 3 y entorno revisión 1 conservados. No se descargaron jugadores ni partidos ni se modificaron bases.
+
 ## Nacionalidad junto al club en Onces ideales · publicación privada verificada · 7 de diciembre de 2026
 
 Los onces de liga, global y club muestran **bandera y nombre del país deportivo** bajo el jugador, conservando el escudo del club. El detalle de jugadores incorpora Nacionalidad, con score primero. Se usa el país FotMob verificado de la ficha doméstica representativa; ausente o incompatible queda `—` sin excluir al candidato ni tomar el país de otra ficha canónica. Texto largo ajustable a la tarjeta. [Contrato](IDEAL.md).
