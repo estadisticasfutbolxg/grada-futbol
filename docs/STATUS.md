@@ -1,5 +1,13 @@
 # Estado comprobado de GRADA
 
+## Diseño editorial de fútbol · publicación privada · 7 de diciembre de 2026
+
+Navegación lateral verde oscuro en escritorio, cabecera con campo sutil, cifras mayores, tarjetas blancas, bordes y sombras suaves, jerarquía tipográfica y espaciado coherentes. Tablas con score destacado; cobertura y porcentajes más legibles. Navegación horizontal hasta 1.100 px, líderes en dos columnas hasta 820 y una hasta 560; totales en dos columnas en móvil. Foco visible, reducción de movimiento e impresión contemplados. Un único CSS, sin nuevas imágenes o dependencias.
+
+53 archivos Node, ESLint, documentación y diff correctos. Textos principales con siete pares de contraste 4,64–11,74:1; no es una auditoría de accesibilidad completa. VM/DOM del primer build con 17 competiciones/34 capturas y líderes/rankings/navegación conservados. El ajuste final cambia solo CSS/HTML; módulos del servidor y JavaScript del navegador idénticos por hash. Captura nativa de escritorio (1.200×750) revisada y filtros compactados para subir las cifras principales. Sin prueba interactiva, visual de móvil ni de secciones fuera de la captura. [Evidencia](../loop/tasks/20261207-codex-dashboard-design.md).
+
+[PR #109](https://github.com/estadisticasfutbolxg/grada-futbol/pull/109) y [#110](https://github.com/estadisticasfutbolxg/grada-futbol/pull/110) integrados con CI correcto. **v58**, fuente `55323cd000105c7832c89f94b8afd1b95a61f223`, despliegue `appgdep_6b171773800c8191a004061a9a5f0bb1` succeeded; Worker `2f68a55133ba8e51e2f1f4dc884d4ed1eacd836bdd0fcafc81029c7559e11295`. HTTP: activos exactos, 34 capturas y cuatro informes intactos, 48 rutas retiradas 400/404, actualización sin identidad 401. Solo propietario, política revisión 3 y entorno revisión 1 conservados. Sin cambios en datos, scores, bases, fuentes o funciones.
+
 ## Más líderes por 90 minutos · publicación privada · 7 de diciembre de 2026
 
 Portada: regates completados, entradas, intercepciones, recuperaciones, despejes, bloqueos, ocasiones creadas y pases rompelíneas, todos por 90. Usan sus minutos propios o su tasa publicada verificada, con mínimo ajustable de campo. Cada tarjeta abre la lista completa con la misma muestra y orden por KPI; score primero y sin duplicar la misma tasa. Ceros publicados válidos, ausencias explícitas, porteros excluidos. [Definición](ROLES_METRICS.md).
