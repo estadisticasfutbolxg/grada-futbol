@@ -62,3 +62,7 @@ Repetir la importación y generación para las cinco ligas del catálogo. El bot
 - Mostrar la muestra junto al rendimiento; un mínimo de minutos no garantiza estabilidad estadística.
 - Revisar las 13 discrepancias de puesto sin resolverlas mediante el score. Para comparar centrales y laterales con modelos distintos haría falta definir y validar una nueva versión del score; esta entrega conserva el contrato único vigente.
 - Las tendencias y minutos por puesto necesitan registros por encuentro y alineaciones con cobertura comparable. Los agregados actuales no permiten reconstruirlos para todas las ligas.
+
+## Líderes adicionales por 90 · 7 de diciembre de 2026
+
+La portada añade regates completados, entradas, intercepciones, recuperaciones, despejes, bloqueos, ocasiones creadas y pases rompelíneas por 90 minutos. Regates usa la tasa publicada; las demás métricas usan su recuento y minutos propios o su tasa publicada verificada. Las ausencias no son ceros. Los líderes usan el mínimo ajustable de campo y Ver ranking conserva muestra y orden por la métrica, con el score primero. Los pases rompelíneas no equivalen a pases progresivos.
