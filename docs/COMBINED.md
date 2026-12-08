@@ -111,3 +111,9 @@ El área general de equipo suma las áreas de toda su plantilla asignada, con co
 `archivedPrimary` y `archivedMetricPriority` en `dist/leagues.json` conservan el comportamiento de archivo; no son fuentes activas. Para reactivarlo en el futuro, cambiar explícitamente `primary` a `Understat`, restaurar la prioridad archivada como `metricPriority`, decidir `understatRefresh` y retirar los huecos opcionales de LaLiga si la nueva captura los cubre. Después deben regenerarse combinados, auditarse scores y publicarse la nueva política. No se ha reactivado en esta entrega.
 
 `build_legacy_links.cjs` usa identidades inequívocas del archivo para generar solo alias de IDs. Los enlaces previos continúan abriendo la ficha FotMob; el archivo original de estadísticas no forma parte del paquete desplegado. Los registros sin una ficha inequívoca en el catálogo nuevo no se unen por aproximación.
+
+## Conversión con minutos propios al actualizar goles
+
+Si los goles se sustituyen por una captura más completa de ESPN que no aporta minutos, se conservan esos goles en la tabla. Para la conversión de un jugador se mantiene el porcentaje independiente ya disponible cuando tiene minutos propios positivos y el nuevo cociente no los tiene. Cada cifra conserva su fuente, fecha y muestra: no se dividen goles nuevos de ESPN entre tiros o minutos de FotMob. Por ello la conversión puede describir una captura anterior a la columna de goles. El score exige sus 200 minutos propios habituales.
+
+Sin conversión previa con muestra propia, el porcentaje de recuentos ESPN puede mostrarse, pero su ausencia de minutos sigue impidiendo usar ese eje en el score. Los goles /90 de ESPN permanecen desconocidos si faltan sus minutos. No hay imputación ni relajación del mínimo. La regla de agregados multicompetición conserva después esta muestra independiente.

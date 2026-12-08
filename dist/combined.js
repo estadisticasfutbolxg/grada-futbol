@@ -130,7 +130,12 @@
         if (row.metricContexts[key]?.reportedValue && numeric(row[key]) && !(a==='goals'&&row.metricContexts.goals?.selection)) return;
         const pair=metrics.pair(row,a,b,key==='delta'?'same_source_difference':'same_source_ratio');
         if (pair&&numeric(pair.first)&&numeric(pair.second)) {
-          row[key] = calculate(pair.first,pair.second);
+          const value=calculate(pair.first,pair.second);
+          // A fresher goal count can come without playing time (ESPN). Keep
+          // the independent conversion cohort when it has its own minutes;
+          // never attach the preferred provider's minutes to the new ratio.
+          if(key==='conversion'&&kind==='player'&&numeric(value)&&!(numeric(pair.context.minutes)&&pair.context.minutes>0)&&numeric(row[key])&&numeric(row.metricContexts[key]?.minutes)&&row.metricContexts[key].minutes>0)return;
+          row[key] = value;
           if (numeric(row[key])) { row.fieldSources[key] = pair.context.source; row.metricContexts[key] = pair.context;return; }
         }
         // When the newly preferred provider lacks a component, retain the whole

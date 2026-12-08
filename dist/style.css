@@ -508,3 +508,14 @@ footer{margin-top:36px;border-color:#d5e1d8;color:var(--muted);font-size:12px}
 .filters>.scope{flex-basis:auto;width:auto;margin-left:auto;max-width:240px;white-space:normal;line-height:1.5}
 @media(max-width:820px){.filters>.scope{display:none}}
 @media(max-width:560px){.filters>.league-choice{width:100%;flex-wrap:wrap;gap:8px}.filters #league-country{flex-basis:100%}.filters #league{flex:1 1 100%;min-width:0;width:100%}.filters #season{width:100%;max-width:none}}
+
+/* Player details: long labels and provenance must fit a phone screen. */
+#detailbody{min-width:0;overflow-wrap:anywhere}
+.detailstats{grid-template-columns:repeat(2,minmax(0,1fr))}
+.detailstats .comparestat{min-width:0;gap:12px;align-items:flex-start}
+.detailstats .comparestat>span{min-width:0;flex:1 1 55%}
+.detailstats .comparestat>b{min-width:0;flex:0 1 45%;text-align:right}
+@media(max-width:600px){
+  #detail{padding:22px;max-width:calc(100vw - 24px)}
+  .detailstats{grid-template-columns:minmax(0,1fr)}
+}
