@@ -27,3 +27,31 @@ test('archived Understat route stays disabled and absent captures are not served
  }
  assert.equal(calls,0);
 });
+
+function refreshedGoals(){
+ const {f,e}=fixture();
+ for(const p of f.players){
+  Object.assign(p,{minutes:719,matches:9,goals:6,shots:31,xg:4.6,xa:1.08,assists:0,shotsOnTargetPer90:2.38,dribblesPer90:.5,conversion:6/31*100});
+  for(const key of ['goals','shots','xg','xa','assists','shotsOnTargetPer90','dribblesPer90','conversion'])p.metricContexts[key]={source:'FotMob',captured_at:f.metadata.imported_at,minutes:719,matches:9,profileVerified:true,reportedValue:key!=='conversion'};
+ }
+ e.metadata.imported_at='2026-12-07T12:00:00Z';
+ for(const p of e.players)Object.assign(p,{matches:12,goals:8,shots:38,minutes:null});
+ return {f,e};
+}
+test('refreshed ESPN goals without minutes retain the independent FotMob conversion cohort and player score',()=>{
+ const {f,e}=refreshedGoals(),before=JSON.stringify({f,e}),d=combined.combine(f,e),p=d.players[0],metrics=require('../dist/metrics.js');
+ assert.equal(p.goals,8);assert.equal(p.fieldSources.goals,'ESPN');assert.equal(p.metricContexts.goals.matches,12);
+ assert.equal(metrics.metric(p,'goalsPer90'),null,'new goals must not borrow the older FotMob minutes');
+ assert.equal(p.conversion,6/31*100);assert.equal(p.fieldSources.conversion,'FotMob');assert.equal(p.metricContexts.conversion.minutes,719);assert.equal(p.metricContexts.conversion.matches,9);
+ const scores=require('../dist/scores.js'),scopes=require('../dist/scopes.js');
+ const season=scopes.aggregate([d]),model=scores.build(season),profile=model.players.get(season.players[0]);
+ assert(Number.isFinite(profile.score));assert.deepEqual(profile.insufficientSamples,[]);assert.deepEqual(profile.missingAxes,[]);
+ assert.equal(JSON.stringify({f,e}),before);
+});
+test('unknown conversion samples remain explicit and a known zero keeps its own cohort',()=>{
+ const {f,e}=refreshedGoals();
+ for(const p of f.players)p.conversion=null;
+ let p=combined.combine(f,e).players[0];assert.equal(p.conversion,8/38*100);assert.equal(p.metricContexts.conversion.minutes,null);
+ for(const p of f.players){p.goals=0;p.conversion=0;}
+ p=combined.combine(f,e).players[0];assert.equal(p.conversion,0);assert.equal(p.fieldSources.conversion,'FotMob');assert.equal(p.metricContexts.conversion.minutes,719);
+});
