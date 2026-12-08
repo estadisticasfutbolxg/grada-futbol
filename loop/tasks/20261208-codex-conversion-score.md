@@ -1,12 +1,12 @@
 # 20261208-codex-conversion-score · Conservar el score al refrescar goles sin minutos
 
-- Estado: `review`
+- Estado: `done`
 - Responsable: Codex
 - Revisor: autocontrol; sin revisión independiente atribuida
 - Rama: `fix/20261208-conversion-score-sample`
 - Base nativa: `8a6da864e6beafcb02bad7c7af795a9b2bbb2538`, sincronizada el 8 de diciembre
 - Issue: no creado
-- PR: pendiente
+- PR: [#112](https://github.com/estadisticasfutbolxg/grada-futbol/pull/112), integrado
 - Objetivo de entrega: merge y despliegue privado
 
 ## Objetivo
@@ -22,7 +22,7 @@ La captura del usuario muestra Tietz con goles ESPN actualizados (8/12 PJ), pero
 - [x] Reproducir la actualización parcial de Tietz y restaurar score con procedencia propia.
 - [x] Mantener conversión reciente cuando tiene minutos propios; ausencias y conflictos siguen explícitos.
 - [x] Ficha móvil: una columna hasta 600 px y rejillas encogibles; sin QA visual disponible.
-- [ ] Pruebas, PR, CI, merge y publicación privada verificadas.
+- [x] Pruebas, PR, CI, merge y publicación privada verificadas.
 
 ## Iteración actual
 
@@ -47,4 +47,15 @@ Pendiente. Las capturas del usuario confirman: «Muestra insuficiente por métri
 
 ## Resultado y relevo
 
-Pendientes PR, CI, merge y despliegue privado. La captura del usuario queda explicada por la ausencia de minutos propios en la conversión recalculada de ESPN. Rafik puede tener otra ausencia y no se presume corregido por este cambio.
+PR #112 integrado con CI correcto; main GitHub `94400cd49a6105dc33215338f6a46fa1be7a2260`. La captura del usuario queda explicada por la ausencia de minutos propios en la conversión recalculada de ESPN. Rafik puede tener otra ausencia y no se presume corregido por este cambio.
+
+
+## Publicación comprobada · 8 de diciembre de 2026
+
+- Fuente nativa `f00e4de1637d0dd862bce6048ec7d89f9de953f5`, remoto verificado. **v59**, despliegue `appgdep_6b1827ddd6ec8191bb260b1740c4dea7` succeeded; entorno revisión 1.
+- Worker SHA-256 `08a3c5ee51307a8b56f765f8663428007fd0b580202f32717f01eaf2cf21426f`; bundle `9332d454b028803c0c5177f7ef2d1fe3d1e07b4138fc0a91df9dafc3c6e86306`.
+- VM/DOM del Worker exacto: 17 competiciones/34 capturas cargadas, 6.537 referencias, líderes y score primero conservados. No representa prueba visual de layout.
+- HTTP con credencial técnica renovada tras publicar: HTML, bundle y CSS exactos; 34 capturas y cuatro informes intactos, 48 rutas retiradas 400/404; actualización sin identidad 401.
+- Privacidad comprobada después de publicar: política custom revisión 3, un único propietario, sin editores/grupos/visitantes externos. Sin cambios de acceso.
+- El primer intento HTTP con credencial técnica anterior al despliegue falló; al renovar la credencial con get_site se verificó la misma publicación. No se repitió el despliegue.
+- Cierre documental posterior: no modifica los activos ni requiere volver a publicar el Worker.
