@@ -1,5 +1,13 @@
 # Estado comprobado de GRADA
 
+## Conversión con muestra propia y score tras actualizar goles · 8 de diciembre de 2026
+
+Se corrige el caso de Tietz: al entrar goles más recientes de ESPN sin minutos, la conversión conserva su cohorte independiente de FotMob con minutos propios y permite calcular el score. Los goles nuevos siguen visibles; los goles /90 sin minutos propios permanecen desconocidos. No se mezclan proveedores, se imputan ceros ni se baja el mínimo de 200 minutos. La ficha móvil usa una columna hasta 600 px y rejillas encogibles para evitar el recorte de las capturas del usuario; sin QA visual disponible.
+
+Dos pruebas de regresión fallan con la base y pasan con el parche; 53 archivos Node, ESLint, documentación y diff correctos. Comparación de 6.537 scores canónicos sin actualizar: cero diferencias. Auditoría: 8.072 verificaciones por competición, 6.537 perfiles, 3.759 ajustes, 2.546 medias y 13.514 contribuciones. VM/DOM del Worker exacto con 17 competiciones/34 capturas. No se han actualizado jugadores, partidos ni bases; el cambio corrige cómo se combinan las capturas. [Evidencia](../loop/tasks/20261208-codex-conversion-score.md).
+
+[PR #112](https://github.com/estadisticasfutbolxg/grada-futbol/pull/112) integrado con CI correcto. **v59**, fuente `f00e4de1637d0dd862bce6048ec7d89f9de953f5`, despliegue `appgdep_6b1827ddd6ec8191bb260b1740c4dea7` succeeded; Worker `08a3c5ee51307a8b56f765f8663428007fd0b580202f32717f01eaf2cf21426f`. HTTP: activos exactos, 34 capturas y cuatro informes intactos, 48 rutas retiradas 400/404, actualización sin identidad 401. Solo propietario, política revisión 3 y entorno revisión 1 conservados.
+
 ## Diseño editorial de fútbol · publicación privada · 7 de diciembre de 2026
 
 Navegación lateral verde oscuro en escritorio, cabecera con campo sutil, cifras mayores, tarjetas blancas, bordes y sombras suaves, jerarquía tipográfica y espaciado coherentes. Tablas con score destacado; cobertura y porcentajes más legibles. Navegación horizontal hasta 1.100 px, líderes en dos columnas hasta 820 y una hasta 560; totales en dos columnas en móvil. Foco visible, reducción de movimiento e impresión contemplados. Un único CSS, sin nuevas imágenes o dependencias.
