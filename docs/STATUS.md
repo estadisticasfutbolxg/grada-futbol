@@ -1,5 +1,13 @@
 # Estado comprobado de GRADA
 
+## Score actual frente al guardado · publicación privada · 9 de diciembre de 2026
+
+Evolución distingue score de los datos cargados, último registro con fecha y diferencia comparable. **Guardar estado actual** añade una instantánea completa sin consultar proveedores ni sobrescribir las anteriores. Espera al final de las actualizaciones y conserva la medida seleccionada. El lector usa los mismos modelos de Selecciones, Onces, jugadores y equipos. [Contrato](HISTORY.md#score-de-esta-sesión-frente-al-último-guardado).
+
+España en los datos publicados: Selecciones e inicial histórico exactamente 0,7175104912848889, mismo once 4-2-3-1. El 0,702 procede del reporte de otra sesión del usuario, cuyos datos no son accesibles desde las herramientas. La interfaz aclara esa diferencia sin alterar scores ni inventar una actualización. 57 archivos Node y CI correctos; cuatro casos finales del controlador, ESLint, documentación y diff correctos. VM/DOM del Worker exacto: getter igual a Selecciones, cuatro tipos, dos capturas en R2 simulado, 7.907 registros sin cambios de score con iguales datos. Sin QA visual disponible. [Evidencia](../loop/tasks/20261209-codex-history-current.md).
+
+[PR #116](https://github.com/estadisticasfutbolxg/grada-futbol/pull/116) integrado. **v61**, fuente `e5b9f2d0c3af07ac15281cb0a2cb7eef43caf093`, despliegue `appgdep_6b19b1e6ad148191846fb8308a62cf08` succeeded; Worker `3d4b83053bc89ba22aad1eec29b4bb32c99b08a7d34288840b38c34c76673eee`. HTTP: activos exactos, 34 capturas y cuatro informes intactos, 48 rutas retiradas 400/404 y API de histórico 401 sin identidad. Solo propietario, política revisión 3 y entorno revisión 1 conservados. Modelo, baseline y SQLite intactos; cero jugadores/partidos descargados o actualizados.
+
 ## Histórico de scores, cambios y evolución · publicación privada · 9 de diciembre de 2026
 
 Cada actualización con fuentes validadas prepara una instantánea privada de jugadores, equipos por ámbito, onces de liga/global/club y selecciones. Conserva score canónico, perfil, minutos, datos ausentes, fechas de fuente, versión de cálculo y composición del once. La sección **Evolución** permite buscar, consultar gráficos, líneas de equipo y el registro de cada fecha. Las variaciones se adjuntan solo al score guardado que corresponde: cero válido; cambios de modelo, perfil, temporada o cobertura se señalan y cortan la línea. [Contrato y límites](HISTORY.md).
