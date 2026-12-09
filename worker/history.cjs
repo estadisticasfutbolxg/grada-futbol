@@ -48,9 +48,10 @@ async function handle(request,env,{now=Date.now,baseline=null}={}){
    const result=await write(env.BUCKET,id,s,now);return json(result.conflict?{error:'La instantánea ya existe con otro contenido.'}:{id,saved:result.saved},result.conflict?409:200);
   }
   const params=[...url.searchParams],cursor=url.searchParams.get('cursor');
-  if(cursor&&(cursor.length>2048||[...cursor].some(c=>c.charCodeAt(0)<32))||params.some(([k])=>!['cursor',...(url.pathname.endsWith('/series')?['key']:[])].includes(k))||params.some(([k])=>url.searchParams.getAll(k).length!==1))return json({error:'Consulta no permitida.'},400);
+  if(cursor&&(cursor.length>2048||[...cursor].some(c=>c.charCodeAt(0)<32))||params.some(([k])=>!['cursor',...(url.pathname.endsWith('/series')?['key','keys']:[])].includes(k))||params.some(([k])=>url.searchParams.getAll(k).length!==1))return json({error:'Consulta no permitida.'},400);
   if(url.pathname==='/api/history/latest'&&url.search)return json({error:'Consulta no permitida.'},400);
-  if(url.pathname.endsWith('/series')&&!/^[A-Za-z0-9:@._-]{1,180}$/.test(url.searchParams.get('key')||''))return json({error:'Entidad no permitida.'},400);
+  const multiple=url.searchParams.has('keys'),keys=(multiple?url.searchParams.get('keys')||'':url.searchParams.get('key')||'').split(',');
+  if(url.pathname.endsWith('/series')&&(multiple&&url.searchParams.has('key')||!multiple&&keys.length!==1||keys.length>6||new Set(keys).size!==keys.length||keys.some(k=>!/^[A-Za-z0-9:@._-]{1,180}$/.test(k))))return json({error:'Selecciona entre una y seis entidades distintas.'},400);
   // The baseline is built from real published captures. Seeding it is bounded,
   // owner-authorized and conditional; a deployment never overwrites history.
   if(baseline&&!await env.BUCKET.get(prefix+baselineId+'.json.gz')){const initial=H.validate(await baseline());await write(env.BUCKET,baselineId,initial,now);}
@@ -61,10 +62,12 @@ async function handle(request,env,{now=Date.now,baseline=null}={}){
    return json({current,changes,totalAtLeast:page.items.length,more:!!page.cursor});
   }
   if(url.pathname==='/api/history')return json(await list(env.BUCKET,cursor));
-  const key=url.searchParams.get('key');if(!key||!/^[A-Za-z0-9:@._-]{1,180}$/.test(key))return json({error:'Entidad no permitida.'},400);
-  const page=await list(env.BUCKET,cursor),points=[];
-  // Read sequentially: many compressed seasons must not accumulate decoded.
-  for(const item of page.items){const s=await read(env.BUCKET,item.id);if(s)points.push({createdAt:s.createdAt,modelHash:s.modelHash,season:s.season,leagues:s.leagues,sources:s.sources,entry:s.entities.find(e=>e.key===key)||null});}
+  const page=await list(env.BUCKET,cursor),points=[],wanted=new Set(keys);
+  // Read each snapshot once even when comparing six entities.
+  for(const item of page.items){const s=await read(env.BUCKET,item.id);if(!s)continue;
+   const entries=Object.fromEntries(keys.map(k=>[k,null]));for(const e of s.entities)if(wanted.has(e.key))entries[e.key]=e;
+   points.push({createdAt:s.createdAt,modelHash:s.modelHash,season:s.season,leagues:s.leagues,sources:s.sources,...(multiple?{entries}:{entry:entries[keys[0]]})});
+  }
   return json({points,cursor:page.cursor});
  }catch(_){return json({error:'No se pudo leer o guardar el histórico. Tus datos actuales se conservan.'},503);}
 }
