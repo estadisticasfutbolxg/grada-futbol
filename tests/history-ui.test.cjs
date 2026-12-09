@@ -1,16 +1,16 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),ui=require('../dist/history-ui.js'),H=require('../dist/history.js'),api=require('../worker/history.cjs'),{snapshot,bucket,moment}=require('./helpers/history.cjs');
-function client({baselineScore=.2,liveScore=null,customScore=null,canSave=true,extraEntities=0,entityUnits={}}={}){
+function client({baselineScore=.2,liveScore=null,customScore=null,canSave=true,extraEntities=0,entityUnits={},buildWait=null}={}){
  const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,{value:'',textContent:'',innerHTML:'',hidden:false,disabled:false});return nodes.get(id);};
  const env={BUCKET:bucket(),GRADA_OWNER_EMAIL:'owner@example.test'},headers={'oai-authenticated-user-id':'owner','oai-authenticated-user-email':'owner@example.test'},history={...H,modelHash:'a'.repeat(64)};let fail=false,built=0,changed=0;
  const capture=options=>{const s=snapshot(options);for(let i=1;i<=extraEntities;i++)s.entities.push({...s.entities[0],key:'player:'+(100+i),name:'Isolated comparison '+i});for(const e of s.entities)if(entityUnits[e.key])e.units=entityUnits[e.key];if(extraEntities)s.entities.push({...s.entities[0],key:'nation:ESP',kind:'nation',name:'Isolated Spain',score:null});return s;};
  const fetcher=async(path,options={})=>{if(fail&&options.method==='POST')return new Response(JSON.stringify({error:'Storage failure'}),{status:503});return api.handle(new Request('https://grada.test'+path,{...options,headers:{...headers,...(options.headers||{}),...(options.method==='POST'?{Origin:'https://grada.test'}:{})}}),env,{now:()=>Date.parse(moment)+300000,baseline:async()=>capture({score:baselineScore,createdAt:'2026-12-08T12:00:00.000Z'})});};
- const controller=ui.create({document:{getElementById:get},fetcher,history,isVisible:()=>true,canSaveCurrent:()=>canSave,currentRecord:key=>liveScore===null?null:{...snapshot(),entry:{...snapshot().entities[0],key,score:liveScore}},buildSnapshot:async()=>{built++;return capture({score:customScore??(.4+(.1*built)),id:String(built).repeat(8)+'-1111-4111-8111-111111111111',createdAt:new Date(Date.parse(moment)+built*60000).toISOString()});},onChange:()=>changed++});
+ const controller=ui.create({document:{getElementById:get},fetcher,history,isVisible:()=>true,canSaveCurrent:()=>canSave,canInitialize:()=>canSave,currentRecord:key=>liveScore===null?null:{...snapshot(),entry:{...snapshot().entities[0],key,score:liveScore}},buildSnapshot:async()=>{built++;if(built===1&&buildWait)await buildWait;return capture({score:customScore??(.4+(.1*built)),id:String(built).repeat(8)+'-1111-4111-8111-111111111111',createdAt:new Date(Date.parse(moment)+built*60000).toISOString()});},onChange:()=>changed++});
  return {get,controller,env,fail:value=>{fail=value;},built:()=>built,changed:()=>changed,history};
 }
 test('loads durable history, shows a signed change only for the matching live score, and graphs updates',async()=>{
  const c=client();assert(await c.controller.load());assert.equal(c.changed(),1);assert(c.get('history-entity').innerHTML.includes('Isolated test player'));
- assert(await c.controller.save(true));assert(c.controller.delta('player:100',.5,snapshot().leagues).includes('+0,300'));
+ assert(await c.controller.save(true));assert(c.controller.delta('player:100',.5,snapshot().leagues).includes('Primera captura'));assert(await c.controller.save(true));assert(c.controller.delta('player:100',.6,snapshot().leagues).includes('+0,100'));
  assert.equal(c.controller.delta('player:100',.9,snapshot().leagues),'','do not show stale changes next to another score');assert.equal(c.controller.delta('player:100',.5,['laliga']),'');
  assert.equal(c.controller.delta('player:100',.5,snapshot().leagues,null,'POR'),'');
  await c.controller.open();assert(c.get('history-chart').innerHTML.includes('<circle'));assert(c.get('history-table').innerHTML.includes('Ver datos'));assert(c.get('history-series-note').textContent.includes('Escala fija'));
@@ -23,11 +23,11 @@ test('a storage failure preserves immutable pending captures and retries them be
 
 
 test('current session and last snapshot are distinct, and saving preserves the earlier value',async()=>{
- const c=client({baselineScore:.718,liveScore:.702,customScore:.702});await c.controller.load();await c.controller.open();
- const before=c.get('history-current').innerHTML;assert(before.includes('0,702'));assert(before.includes('0,718'));assert(before.includes('−0,016'));assert(before.includes('son distintos'));
+ const c=client({baselineScore:.718,liveScore:.702,customScore:.702});await api.handle(new Request('https://grada.test/api/history',{method:'POST',headers:{'oai-authenticated-user-id':'owner','oai-authenticated-user-email':'owner@example.test',Origin:'https://grada.test','Content-Type':'application/json'},body:JSON.stringify(snapshot({score:.718,createdAt:'2026-12-08T12:00:00.000Z'}))}),c.env,{now:()=>Date.parse(moment)});await c.controller.load();await c.controller.open();
+ const before=c.get('history-current').innerHTML;assert(before.includes('0,702'));assert(before.includes('0,718'));assert(before.includes('−0,016'));assert(before.includes('Solo hay una captura propia'));assert(before.includes('no representa un cambio'));
  assert.equal(c.get('history-save-current').hidden,false);await c.get('history-save-current').onclick();
  const after=c.get('history-current').innerHTML;assert(after.includes('coincide'));assert(!after.includes('0,718'));
- const series=await(await api.handle(new Request('https://grada.test/api/history/series?key=player:100',{headers:{'oai-authenticated-user-id':'owner','oai-authenticated-user-email':'owner@example.test'}}),c.env,{now:()=>Date.parse(moment)+300000})).json();assert.deepEqual(series.points.map(p=>p.entry.score),[.702,.718]);assert.equal(c.env.BUCKET.objects.size,2);
+ const series=await(await api.handle(new Request('https://grada.test/api/history/series?key=player:100',{headers:{'oai-authenticated-user-id':'owner','oai-authenticated-user-email':'owner@example.test'}}),c.env,{now:()=>Date.parse(moment)+300000})).json();assert.deepEqual(series.points.map(p=>p.entry.score),[.702,.718]);assert.equal(c.env.BUCKET.objects.size,3);
 });
 
 
@@ -56,4 +56,18 @@ test('comparison offers only shared measures and a failed search keeps the curre
  c.get('history-entity').value='player:101';await c.get('history-entity').onchange();assert(c.get('history-metric').innerHTML.includes('value="DEF"'));assert(!c.get('history-metric').innerHTML.includes('value="POR"'));assert.equal(c.get('history-metric').value,'score');
  c.get('history-search').value='no such name';c.get('history-search').oninput();assert.equal(c.get('history-entity').value,'player:101');assert(c.get('history-search-note').textContent.includes('Sin coincidencias'));
  assert.equal((c.get('history-chart').innerHTML.match(/<circle /g)||[]).length,2);
+});
+
+
+test('automatic first capture uses session data, excludes the published reference and runs once',async()=>{
+ const c=client({baselineScore:.718,liveScore:.702,customScore:.702});const results=await Promise.all([c.controller.initialize(),c.controller.initialize()]);assert(results.every(Boolean));
+ assert.equal(c.built(),1);assert.equal(c.env.BUCKET.objects.size,2);await c.controller.open();assert(c.get('history-current').innerHTML.includes('coincide'));assert(!c.get('history-table').innerHTML.includes('0,718'));assert(c.get('history-table').innerHTML.includes('0,702'));assert(c.get('history-series-note').textContent.includes('una captura propia'));assert(c.controller.delta('player:100',.702,snapshot().leagues).includes('Primera captura'));
+ await c.controller.initialize();assert.equal(c.built(),1);assert.equal(c.env.BUCKET.objects.size,2);
+});
+
+
+test('a normal refresh waits for initialization and still records its own update',async()=>{
+ let release;const gate=new Promise(resolve=>{release=resolve;}),c=client({buildWait:gate});const initial=c.controller.initialize();
+ for(let i=0;!c.built()&&i<200;i++)await new Promise(resolve=>setTimeout(resolve,2));assert.equal(c.built(),1);
+ const refreshed=c.controller.save(true);release();assert(await initial);assert(await refreshed);assert.equal(c.built(),2);assert.equal(c.env.BUCKET.objects.size,3);
 });
