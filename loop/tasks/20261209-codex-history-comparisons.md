@@ -1,11 +1,11 @@
 # 20261209-codex-history-comparisons · Comparar varias evoluciones
 
-- Estado: `review`
+- Estado: `done`
 - Responsable: Codex
 - Revisor: autocontrol
 - Rama: `feat/20261209-history-comparisons`
 - Base nativa: `b06a7adb0d5c20d77bfdd67ee1104d1bee02cde1`, sincronizada el 9 de diciembre
-- PR: pendiente
+- PR: [#118](https://github.com/estadisticasfutbolxg/grada-futbol/pull/118), integrado
 - Objetivo de entrega: merge y despliegue privado
 
 ## Objetivo y alcance
@@ -19,7 +19,7 @@ Interfaz, gráfico, API de lectura, pruebas y documentación. Sin nuevos cálcul
 - [x] Varias curvas con eje temporal común y escala 0–1, colores distintos y nombres.
 - [x] Añadir/quitar/restablecer, límite seis y mismo tipo, medidas compartidas, detalle independiente.
 - [x] Una lectura por instantánea en la comparación; compatibilidad con consulta de una entidad, límites y permisos.
-- [ ] Pruebas, PR, CI, merge y publicación privada verificadas.
+- [x] Pruebas, PR, CI, merge y publicación privada verificadas.
 
 ## Evidencia y autocontrol
 
@@ -31,4 +31,11 @@ Modelo `29501f83441b8567e514663be8c1574b9ddd748dce07eb72c56f09fa39e18a52` y base
 
 ## Resultado y relevo
 
-Implementación y autocontrol terminados; pendientes PR, CI, merge y despliegue privado. La interfaz mantiene hasta cinco entidades fijadas más la seleccionada (seis curvas), permite elegir el detalle desde la leyenda y conserva colores de las entidades que siguen visibles. El parámetro antiguo de una entidad mantiene su contrato. No se cambia audiencia ni autorización de las API.
+Implementación y entrega terminadas: PR #118 integrado con CI correcto y v62 publicada. La interfaz mantiene hasta cinco entidades fijadas más la seleccionada (seis curvas), permite elegir el detalle desde la leyenda y conserva colores de las entidades que siguen visibles. El parámetro antiguo de una entidad mantiene su contrato. No se cambia audiencia ni autorización de las API.
+
+
+## Publicación comprobada
+
+Fuente nativa `cd66b2bbcb99e04981f6dfff05e216f29941bb3a`, remoto verificado. GitHub main después del PR #118 `318075977e2cbc34ea14f7749bbfc113ae0c606c`. **v62**, despliegue `appgdep_6b19b62cb780819198ec51e86611d769` succeeded, entorno revisión 1.
+
+HTTP: HTML, bundle y CSS exactos, controles y gráfico múltiple presentes; 34 capturas y cuatro informes intactos, 48 rutas retiradas 400/404; API de histórico 401 sin identidad y captura interna/generada 404. Política custom revisión 3: un propietario, sin editores/grupos/visitantes externos. Modelo, baseline y SQLite intactos, cero jugadores/partidos descargados o actualizados. La credencial técnica no se usó para suplantar al propietario ni escribir en su histórico. Cierre documental sin cambios en los activos.

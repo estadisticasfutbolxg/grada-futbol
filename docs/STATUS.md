@@ -1,5 +1,13 @@
 # Estado comprobado de GRADA
 
+## Comparación de varias evoluciones · publicación privada · 9 de diciembre de 2026
+
+Evolución superpone hasta seis entidades del mismo tipo: jugadores, equipos, onces o selecciones. **Fijar para comparar** mantiene una curva al elegir otra. Leyenda con colores distintos y estables, retirada/foco sin perder otras entidades, restablecer a una curva y tabla comparativa por fecha; detalle independiente de la entidad seleccionada. Medidas compartidas, eje temporal común, escala 0–1 y cortes por ausencia/modelo/perfil/cobertura. La consulta múltiple descodifica cada captura una vez, con autorización/paginación y compatibilidad del parámetro antiguo. [Contrato](HISTORY.md#comparar-varias-evoluciones).
+
+57 archivos Node, casos finales de API/gráfico/interfaz, ESLint, documentación y diff correctos; CI correcto. Pruebas de límites/duplicados/ambigüedad, colores, seis curvas, foco/retirada, medidas y búsqueda sin resultados. VM/DOM del Worker final: dos curvas en cada tipo con 17 competiciones/34 capturas reales, getter coherente de España, dos registros en R2 simulado, 7.907 entidades sin cambios de score con iguales datos. Sin QA visual disponible. [Evidencia](../loop/tasks/20261209-codex-history-comparisons.md).
+
+[PR #118](https://github.com/estadisticasfutbolxg/grada-futbol/pull/118) integrado. **v62**, fuente `cd66b2bbcb99e04981f6dfff05e216f29941bb3a`, despliegue `appgdep_6b19b62cb780819198ec51e86611d769` succeeded; Worker `6b921616eb7b3268ed2e1e6e86027173eb0b7519b67c5ef7fb4c7c142f5be382`. HTTP: activos exactos, 34 capturas y cuatro informes intactos, 48 rutas retiradas 400/404 y API de histórico 401 sin identidad. Solo propietario, política revisión 3 y entorno revisión 1 conservados. Modelo, baseline y SQLite intactos; cero jugadores/partidos descargados o actualizados.
+
 ## Score actual frente al guardado · publicación privada · 9 de diciembre de 2026
 
 Evolución distingue score de los datos cargados, último registro con fecha y diferencia comparable. **Guardar estado actual** añade una instantánea completa sin consultar proveedores ni sobrescribir las anteriores. Espera al final de las actualizaciones y conserva la medida seleccionada. El lector usa los mismos modelos de Selecciones, Onces, jugadores y equipos. [Contrato](HISTORY.md#score-de-esta-sesión-frente-al-último-guardado).
