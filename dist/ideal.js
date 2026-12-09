@@ -52,16 +52,16 @@
   return cache.get(id);
  }
  function options(model,selected){return [...model.groups].sort((a,b)=>a.id==='leagues'?-1:b.id==='leagues'?1:alphabet.compare(a.name,b.name)).map(group=>'<option value="'+esc(group.id)+'"'+(group.id===selected?' selected':'')+'>'+esc(group.name)+(group.available?group.complete?'':' · XI incompleto':' · sin cargar')+'</option>').join('');}
- function ranking(model,{selected=null}={}){
+ function ranking(model,{selected=null,deltaFor=()=>''}={}){
   const global=model.groups.find(g=>g.id==='leagues'),rows=model.groups.filter(g=>g.id!=='leagues').sort((a,b)=>(b.score??-1)-(a.score??-1)||a.name.localeCompare(b.name,'es'));
   if(global)rows.unshift(global);
-  return '<div class="tablewrap national-ranking"><table><thead><tr><th scope="col">Score teórico</th><th scope="col">Liga</th><th scope="col">Sistema</th><th scope="col">XI</th></tr></thead><tbody>'+rows.map(group=>'<tr'+(group.id===selected?' class="national-selected"':'')+'><td class="national-score">'+fmt(group.score)+'</td><td><button type="button" class="nation-choice" data-ideal="'+esc(group.id)+'" aria-label="Ver once de '+esc(group.name)+'">'+branding.leagueLabel(group.id,group.name)+'</button></td><td>'+esc(group.formation)+'</td><td>'+(group.available?group.selected+'/11':'Sin cargar')+'</td></tr>').join('')+'</tbody></table></div>';
+  return '<div class="tablewrap national-ranking"><table><thead><tr><th scope="col">Score teórico</th><th scope="col">Liga</th><th scope="col">Sistema</th><th scope="col">XI</th></tr></thead><tbody>'+rows.map(group=>'<tr'+(group.id===selected?' class="national-selected"':'')+'><td class="national-score">'+fmt(group.score)+deltaFor(group.id,group.score)+'</td><td><button type="button" class="nation-choice" data-ideal="'+esc(group.id)+'" aria-label="Ver once de '+esc(group.name)+'">'+branding.leagueLabel(group.id,group.name)+'</button></td><td>'+esc(group.formation)+'</td><td>'+(group.available?group.selected+'/11':'Sin cargar')+'</td></tr>').join('')+'</tbody></table></div>';
  }
- function lineup(group,model){
+ function lineup(group,model,{scoreDelta=''}={}){
   if(!group)return '<p class="empty">No hay competición seleccionada.</p>';
   const global=group.id==='leagues',coverage=model.coverage;
   const note=global&&coverage.availableLeagues<coverage.expectedLeagues?'<p class="nation-warning">Ámbito parcial: '+coverage.availableLeagues+'/'+coverage.expectedLeagues+' ligas cargadas. El once global puede cambiar al recuperar las pendientes.</p>':!group.available?'<p class="nation-warning">Esta liga todavía no se ha cargado. Reintenta las competiciones pendientes para incluir sus jugadores.</p>':'';
-  return note+nations.lineup(group,model,{title:group.name,showNationality:true,league:group.club?null:global?null:group.id,scopeLabel:'este once',contextNote:group.club?'Solo jugadores de este equipo en la liga. Cada uno mantiene su score de toda la temporada.':'Jugadores de las ligas cargadas. Cada uno mantiene su score de toda la temporada, incluidos los torneos. No se ajusta la dificultad entre ligas.'});
+  return note+nations.lineup(group,model,{title:group.name,scoreDelta,showNationality:true,league:group.club?null:global?null:group.id,scopeLabel:'este once',contextNote:group.club?'Solo jugadores de este equipo en la liga. Cada uno mantiene su score de toda la temporada.':'Jugadores de las ligas cargadas. Cada uno mantiene su score de toda la temporada, incluidos los torneos. No se ajusta la dificultad entre ligas.'});
  }
  const api={method,build,clubs,club,options,ranking,lineup};if(node)module.exports=api;else root.GradaIdeal=api;
 })(typeof window==='object'?window:globalThis);

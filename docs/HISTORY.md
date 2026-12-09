@@ -1,0 +1,44 @@
+# Histórico privado del score
+
+Desde el 9 de diciembre de 2026 se conserva una instantánea inicial calculada con las capturas reales publicadas, con sus fechas originales. No reconstruye scores de meses anteriores. La primera visita del propietario al histórico inicializa esa captura en el R2 ya vinculado a la web; después, las publicaciones no la sustituyen. Hasta esa primera visita, la captura inicial queda preparada en el Worker publicado y su archivo de despliegue. Ningún dato de una prueba se incluye como estadística.
+
+## Qué se conserva
+
+Cada actualización con alguna fuente validada añade una instantánea de todas las competiciones cargadas, aunque el usuario actualice solo una liga. Las demás conservan su fecha y muestra. Guarda:
+
+- Jugadores: identidad FotMob verificada o ID propio sin cruce por nombre; score canónico, perfil, minutos y causas de ausencia.
+- Equipos: score ponderado y scores por líneas, para cada competición, Todas las competiciones, Todas las ligas y las siete europeas. La clave incluye el ámbito: no se compara una liga con un agregado distinto.
+- Onces ideales: liga, conjunto global y cada club doméstico; sistema, once elegido, roles y scores individuales. No se guarda solo la media.
+- Selecciones: propuesta y composición de los países disponibles, con las reglas vigentes de media simple.
+- Temporada, competiciones disponibles/esperadas y captura de cada proveedor. Los intervalos de fecha de los campos conservados y el enriquecimiento se distinguen del momento de consulta de la fuente.
+- `createdAt`: momento de calcular la instantánea en el dispositivo, admitido como máximo siete días atrás y cinco minutos en el futuro; `storedAt`: momento de persistirla, asignado por el servidor. Las fechas visibles usan Madrid.
+
+Las capturas son archivos JSON comprimidos en R2, no bases SQLite nuevas ni almacenamiento únicamente local. El esquema es versión 1. No contienen contraseñas ni datos del propietario; sí estadísticas de fútbol de las fuentes activas, con los mismos permisos pendientes que el resto de GRADA.
+
+## Comparaciones
+
+El cambio es la resta en la escala 0–1, no un porcentaje: `+0,023` significa 0,023 puntos más. Se compara únicamente con la instantánea inmediatamente anterior. Cero publicado es válido; una ausencia no se convierte en cero ni se salta para buscar un valor antiguo que permita calcular un cambio.
+
+No se calcula delta cuando cambia el código del modelo, la temporada, el perfil o el conjunto de competiciones cargadas. Se indica el motivo. El fingerprint SHA-256 cubre los módulos enumerados en `scripts/history-model-files.json`, incluidos posición, agregación, perfiles, pesos, juego limpio y alineaciones. Es conservador: un cambio de presentación dentro de uno de esos módulos también puede cambiar el fingerprint. Actualizar estadísticas no lo cambia.
+
+Los percentiles dependen de la referencia: un score puede variar por nuevos jugadores o mejores datos, sin que equivalga al rendimiento de otro partido. En equipos y onces también cambia la muestra o la composición. El histórico no es una serie de eventos partido a partido.
+
+La columna de score muestra el cambio guardado solo si coincide con el score, perfil y cobertura actualmente visibles. Si el usuario está viendo otra captura, otro ámbito personalizado o un cálculo todavía no guardado, no se adjunta una variación antigua a ese valor. Los onces y selecciones muestran cambios junto a sus scores; Evolución permite revisar el sistema y los once jugadores de cada fecha.
+
+## API y seguridad
+
+`GET /api/history`, `/latest` y `/series?key=...` requieren el mismo propietario verificado de la actualización. Devuelven `private, no-store`. Orígenes externos y escrituras sin Origin del propio sitio se rechazan antes de acceder al histórico. La inicialización de la captura preparada solo ocurre tras verificar al propietario. La ruta interna de la captura inicial no se sirve como activo público.
+
+`POST /api/history` guarda la salida del modelo común calculada por el navegador del propietario. El servidor valida esquema, IDs, fuentes activas, intervalos, tamaños, duplicados y la media simple de los onces. No certifica el rendimiento de las fuentes ni recalcula toda la temporada en el Worker. No permite sobrescribir una instantánea ni modificar otras claves de R2. Solo se usan claves dentro de `score-history/v1/snapshots/`.
+
+Límite de 4 MiB por cuerpo, 16.000 entidades y once miembros por propuesta. Las escrituras son condicionales e idempotentes: el mismo registro puede reintentarse; un mismo ID con otro contenido se rechaza. Los reintentos conservan el instante original de cálculo. La inicialización también es condicional. No hay endpoint para borrar historia ni caducidad automática.
+
+Se leen hasta 40 registros por página, en orden reciente primero. Las series extraen una sola entidad de cada archivo de forma secuencial para no retener decenas de temporadas descomprimidas. Hay paginación para recuperar el resto. El selector conserva entidades retiradas del conjunto cuando la siguiente actualización parte del catálogo cargado; quedan con score desconocido, sin inventar ceros. Una pestaña desactualizada puede no conocer ese catálogo: las capturas anteriores siguen conservadas.
+
+Si falla R2, la actualización estadística termina y se indica que el histórico no está guardado. Hasta cuatro capturas pendientes permanecen en memoria de la pestaña para reintentar sin modificarlas. No se debe cerrar esa pestaña mientras haya pendientes: no se afirma durabilidad antes de que R2 confirme. Alcanzado ese límite se avisa, sin bloquear ni falsificar las estadísticas actuales.
+
+## Construcción y validación
+
+`node scripts/build_history_baseline.cjs` crea una sola captura inicial a partir de los JSON reales locales y conserva la existente en builds posteriores. Es un artefacto generado fuera de GitHub, incluido en el Worker y archivo nativo de Sites. `python scripts/build_worker.py` inserta el fingerprint actual tanto en el cliente como en el servidor y empaqueta esa captura interna.
+
+Al preparar una captura nueva se reutilizan los scores canónicos y se aplican las mismas medias de `squads.js` en cada ámbito. No se recalculan radares por cada liga. Se cede el hilo entre bloques de equipos. No se introducen nuevos pesos ni se altera la selección de los onces. La primera generación tardó 8,86 s en este entorno; la proyección redujo el tiempo a 3,19 s con los mismos 7.907 registros completos. No es una medición en móvil ni de la red.
