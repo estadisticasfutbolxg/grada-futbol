@@ -1,11 +1,11 @@
 # 20261209-codex-history-initialization · Primera captura de los datos del propietario
 
-- Estado: `review`
+- Estado: `done`
 - Responsable: Codex
 - Revisor: autocontrol
 - Rama: `fix/20261209-owner-history-initialization`
 - Base nativa: `35b39b62a2d7ad590fc4289f0658258e90bccc39`, sincronizada el 9 de diciembre
-- PR: pendiente
+- PR: [#120](https://github.com/estadisticasfutbolxg/grada-futbol/pull/120)
 - Objetivo de entrega: merge y despliegue privado
 
 ## Problema
@@ -18,7 +18,7 @@ El único punto inicial se sembraba desde las capturas publicadas. España daba 
 - [x] Crear automáticamente la primera captura con los datos ya cargados, solo con identidad de propietario y carga completa; inicialización única e idempotente entre pestañas.
 - [x] Con una sola captura propia, no mostrar una variación histórica ni mezclar la referencia en curvas/tablas.
 - [x] Preservar capturas propias ya existentes, privacidad, comparaciones y guardado normal.
-- [ ] Pruebas, PR, CI, merge y despliegue privado verificados.
+- [x] Pruebas, PR, CI, merge y despliegue privado verificados.
 
 API de histórico, controlador, arranque y pruebas/documentación. Sin cambios en pesos, score o fuentes; sin nuevas descargas de jugadores/partidos ni cambios de audiencia. Sin subagentes.
 
@@ -32,4 +32,4 @@ Worker `775a0a9ce5c78bec199d9183e5de4d3cd2f77f162c98a6561491ec26b2158168`, bundl
 
 ## Resultado y relevo
 
-Implementación y autocontrol terminados; pendientes PR, CI, merge y despliegue privado. La primera captura propia se guardará automáticamente al abrir la versión corregida con la cuenta del propietario y todas las competiciones cargadas. No se suplantó su identidad ni se introdujo 0,702 como dato de producción. Si ya hay capturas propias, se conservan; una diferencia con la sesión puede seguir existiendo por datos distintos y se etiqueta aparte, sin convertir un único punto en evolución temporal.
+PR #120 integrado con CI correcto, merge `aea4f943e7572e5df863a000958aa0f8b231accf`. Publicado en v63, fuente `16e9df87cf20b3436682dfb3d33c9ffda301ead6`, despliegue `appgdep_6b19ba5e3994819181478e2a5887e56c` succeeded. Acceso privado solo propietario, política revisión 3 y entorno revisión 1. La primera captura propia se guardará automáticamente al abrir la versión corregida con la cuenta del propietario y todas las competiciones cargadas. No se suplantó su identidad ni se introdujo 0,702 como dato de producción. Si ya hay capturas propias, se conservan; una diferencia con la sesión puede seguir existiendo por datos distintos y se etiqueta aparte, sin convertir un único punto en evolución temporal.
