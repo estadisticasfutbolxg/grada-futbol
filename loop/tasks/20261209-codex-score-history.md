@@ -1,12 +1,12 @@
 # 20261209-codex-score-history · Evolución privada de los scores
 
-- Estado: `review`
+- Estado: `done`
 - Responsable: Codex
 - Revisor: autocontrol; sin revisión independiente atribuida
 - Rama: `feat/20261209-score-history`
 - Base nativa: `8c2f4fb4d6782ae965401da750de7bf826323d5b`, sincronizada el 9 de diciembre
 - Issue: no creado
-- PR: pendiente
+- PR: [#114](https://github.com/estadisticasfutbolxg/grada-futbol/pull/114), integrado
 - Objetivo de entrega: merge y despliegue privado
 
 ## Objetivo y alcance
@@ -22,7 +22,7 @@ Módulos nuevos de histórico/dominio, API privada, interfaz, integración en ac
 - [x] Fecha del registro y de las fuentes, modelo y cobertura conservados; variaciones no comparables señaladas.
 - [x] Evolución de cuatro tipos, onces por club/liga/global, composición conservada y deltas en scores.
 - [x] Guardado tras actualización y primera captura preparada con datos reales; sin bloquear carga inicial.
-- [ ] Pruebas, auditoría de scores sin cambios, CI, merge y publicación privada verificadas.
+- [x] Pruebas, auditoría de scores sin cambios, CI, merge y publicación privada verificadas.
 
 ## Plan
 
@@ -52,4 +52,15 @@ El entorno no ofrece infraestructura CUA (`capabilities: []`): sin prueba visual
 
 ## Resultado y relevo
 
-Implementación y autocontrol terminados. Pendientes PR, CI, merge, despliegue privado y verificación HTTP. El primer acceso de producción con identidad del propietario inicializará R2; la credencial técnica de Sites carece de esa identidad y no debe usarse para simularla.
+Implementación, autocontrol y entrega terminados: PR #114 integrado con CI completo correcto, main GitHub `1345421d8ac3363fa4472faf5c4d09742da3c55e`; v60 publicada y HTTP verificado. El primer acceso de producción con identidad del propietario inicializará R2; la credencial técnica de Sites carece de esa identidad y no debe usarse para simularla.
+
+
+## Publicación comprobada · 9 de diciembre de 2026
+
+- Fuente nativa y remoto verificado `6b0d034f048b8e912855e98440387232d9b4149d`. **v60**, despliegue `appgdep_6b19a0853a3c819190afca5d385f3eed` succeeded; entorno revisión 1. URL: https://grada-futbol-analitica.ivanmatema2.chatgpt.site
+- Worker y bundle coinciden con los hashes del autocontrol. HTML y CSS exactos, nuevo histórico y fingerprint empaquetados; sin placeholder pendiente.
+- HTTP con credencial técnica sin identidad: tres rutas de histórico 401, dos rutas de captura interna/generada 404; actualización de fuentes 401. No se suplantó la identidad del propietario ni se escribió en su R2 mediante esa credencial.
+- 34 capturas y cuatro informes originales intactos; 48 rutas retiradas 400/404. No se descargaron jugadores ni partidos ni se modificaron las SQLite.
+- Privacidad posterior: custom, política revisión 3, solo un propietario, sin editores/grupos/visitantes externos. Sin cambios en secretos ni bindings.
+- La primera captura existe en el Worker publicado y su archivo de despliegue; su inicialización en el R2 de producción requiere el primer acceso con la cuenta del propietario y es automática. Persistencia/guardado reales del propietario aún no observados desde estas herramientas. Esto no se presenta como un fallo ni como una escritura ya confirmada.
+- Cierre documental posterior: sin cambios en los activos; no se vuelve a publicar un Worker idéntico.
