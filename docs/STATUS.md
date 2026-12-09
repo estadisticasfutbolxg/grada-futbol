@@ -1,5 +1,15 @@
 # Estado comprobado de GRADA
 
+## Histórico de scores, cambios y evolución · publicación privada · 9 de diciembre de 2026
+
+Cada actualización con fuentes validadas prepara una instantánea privada de jugadores, equipos por ámbito, onces de liga/global/club y selecciones. Conserva score canónico, perfil, minutos, datos ausentes, fechas de fuente, versión de cálculo y composición del once. La sección **Evolución** permite buscar, consultar gráficos, líneas de equipo y el registro de cada fecha. Las variaciones se adjuntan solo al score guardado que corresponde: cero válido; cambios de modelo, perfil, temporada o cobertura se señalan y cortan la línea. [Contrato y límites](HISTORY.md).
+
+Instantáneas comprimidas e inmutables en el R2 existente, con autorización de propietario y origen, límites, escritura condicional, idempotencia, paginación y reintentos visibles. Captura inicial real preparada: **7.907 registros** (6.537 jugadores, 986 equipos por ámbito, 251 onces y 133 países), con sus ausencias y fechas originales; se inicializa automáticamente en R2 al acceder el propietario. Antes de esa visita queda en el Worker y archivo de publicación. No reconstruye historia pasada. Hasta cuatro capturas fallidas pueden reintentarse en la misma pestaña; sin confirmación no se afirma persistencia.
+
+57 archivos Node, comprobaciones específicas finales, ESLint, Ruff, documentación y diff correctos; CI completo correcto. Auditoría de 8.072 scores por competición y medias conservada. VM/DOM del Worker final: cuatro categorías, dos capturas en R2 simulado, 7.907 registros y cero cambios de score con los mismos datos; build/guardar/leer 4,305 s. Constructor optimizado 8,86 → 3,19 s, final 3,116 s en este entorno. Sin QA visual ni primera escritura del propietario en R2 de producción observada. [Evidencia](../loop/tasks/20261209-codex-score-history.md).
+
+[PR #114](https://github.com/estadisticasfutbolxg/grada-futbol/pull/114) integrado. **v60**, fuente `6b0d034f048b8e912855e98440387232d9b4149d`, despliegue `appgdep_6b19a0853a3c819190afca5d385f3eed` succeeded; Worker `36b3d1848cb2c0c5082e47ecff6ab3499ab81cd6f0e2f64a751c8502a7720c5d`. HTTP: activos exactos, tres rutas de histórico 401 sin identidad, captura interna/generada 404, 34 capturas y cuatro informes intactos, 48 rutas retiradas 400/404 y actualización sin identidad 401. Solo propietario, política revisión 3 y entorno revisión 1 conservados. Cero jugadores/partidos descargados o actualizados; SQLite intactas.
+
 ## Conversión con muestra propia y score tras actualizar goles · 8 de diciembre de 2026
 
 Se corrige el caso de Tietz: al entrar goles más recientes de ESPN sin minutos, la conversión conserva su cohorte independiente de FotMob con minutos propios y permite calcular el score. Los goles nuevos siguen visibles; los goles /90 sin minutos propios permanecen desconocidos. No se mezclan proveedores, se imputan ceros ni se baja el mínimo de 200 minutos. La ficha móvil usa una columna hasta 600 px y rejillas encogibles para evitar el recorte de las capturas del usuario; sin QA visual disponible.
