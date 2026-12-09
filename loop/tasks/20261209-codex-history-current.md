@@ -1,11 +1,11 @@
 # 20261209-codex-history-current · Distinguir score actual y captura guardada
 
-- Estado: `review`
+- Estado: `done`
 - Responsable: Codex
 - Revisor: autocontrol
 - Rama: `fix/20261209-history-current-comparison`
 - Base nativa: `d59921082ac14bebb2b74c96cdd28f0b0935b633`, sincronizada el 9 de diciembre
-- PR: pendiente
+- PR: [#116](https://github.com/estadisticasfutbolxg/grada-futbol/pull/116), integrado
 - Objetivo de entrega: merge y despliegue privado
 
 ## Objetivo
@@ -17,7 +17,7 @@ España aparece al usuario con 0,702 en Selecciones y 0,718 en Evolución. La ca
 - [x] Comparación con el mismo modelo de la vista actual para los cuatro tipos y líneas de equipo.
 - [x] Distinguir ausencia, cambio de modelo/cobertura/perfil y diferencias de datos; no llamar más recientes a datos cuya fecha no se ha verificado.
 - [x] Guardado explícito del estado actual, mediante la API de propietario ya existente, sin sobrescribir ni cambiar pesos.
-- [ ] Pruebas, PR, CI, merge y publicación privada verificadas.
+- [x] Pruebas, PR, CI, merge y publicación privada verificadas.
 
 Interfaz de histórico, adaptador de lectura del modelo vigente, pruebas y documentación. Sin nuevos proveedores, pesos, datos descargados o cambios de audiencia. Se conserva la captura inicial 0,718.
 
@@ -32,4 +32,11 @@ Interfaz de histórico, adaptador de lectura del modelo vigente, pruebas y docum
 
 ## Resultado y relevo
 
-Implementación y autocontrol terminados; pendientes PR, CI, merge y despliegue privado. La mejora distingue estado cargado y guardado, sin alterar un registro histórico para hacerlo coincidir artificialmente con la vista actual. La cuenta real del propietario puede registrar sus datos cargados; estas herramientas no suplantan su identidad ni escriben el valor 0,702 del reporte como si fuera una medición verificada.
+Implementación y entrega terminadas: PR #116 integrado con CI correcto y v61 publicada. La mejora distingue estado cargado y guardado, sin alterar un registro histórico para hacerlo coincidir artificialmente con la vista actual. La cuenta real del propietario puede registrar sus datos cargados; estas herramientas no suplantan su identidad ni escriben el valor 0,702 del reporte como si fuera una medición verificada.
+
+
+## Publicación comprobada
+
+Fuente nativa `e5b9f2d0c3af07ac15281cb0a2cb7eef43caf093`, remoto verificado. GitHub main después del PR #116 `52d4251ca9f441ca77a74e5104b8dd05175f0db3`. **v61**, despliegue `appgdep_6b19b1e6ad148191846fb8308a62cf08` succeeded, entorno revisión 1.
+
+HTTP: HTML, bundle y CSS exactos, comparación actual/guardado y botón presentes; 34 capturas y cuatro informes intactos, 48 rutas retiradas 400/404; tres API de histórico 401 sin identidad y captura interna/generada 404. Política custom revisión 3: un propietario, sin editores/grupos/visitantes externos. Modelo y baseline intactos, sin descargar jugadores/partidos ni modificar SQLite. No se suplantó la identidad del propietario ni se modificó su histórico de producción desde estas herramientas. Cierre documental sin cambios en los activos.
