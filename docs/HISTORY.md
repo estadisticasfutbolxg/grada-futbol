@@ -42,3 +42,9 @@ Si falla R2, la actualización estadística termina y se indica que el históric
 `node scripts/build_history_baseline.cjs` crea una sola captura inicial a partir de los JSON reales locales y conserva la existente en builds posteriores. Es un artefacto generado fuera de GitHub, incluido en el Worker y archivo nativo de Sites. `python scripts/build_worker.py` inserta el fingerprint actual tanto en el cliente como en el servidor y empaqueta esa captura interna.
 
 Al preparar una captura nueva se reutilizan los scores canónicos y se aplican las mismas medias de `squads.js` en cada ámbito. No se recalculan radares por cada liga. Se cede el hilo entre bloques de equipos. No se introducen nuevos pesos ni se altera la selección de los onces. La primera generación tardó 8,86 s en este entorno; la proyección redujo el tiempo a 3,19 s con los mismos 7.907 registros completos. No es una medición en móvil ni de la red.
+
+## Score de esta sesión frente al último guardado
+
+Evolución distingue el score que corresponde a los datos cargados ahora del score del último registro. Un ejemplo comprobado es España en la primera captura: 0,7175104912848889, mostrado como 0,718. Selecciones devuelve exactamente ese valor al usar los mismos datos publicados; otra copia local o cobertura puede dar otra cifra. El histórico no se presenta como si fuera el valor en directo.
+
+La comparación usa los modelos comunes de Selecciones, Onces, jugadores y equipos, sin otra fórmula. Se muestran ambos valores, la fecha guardada y la diferencia cuando son comparables. Los puntos del gráfico siguen siendo registros guardados. **Guardar estado actual** añade una instantánea completa de los datos cargados, sin consultar proveedores ni sobrescribir las anteriores. Se conserva el acceso de propietario. Durante una actualización de datos se pide esperar a que termine antes de usar ese botón.
