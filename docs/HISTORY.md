@@ -1,6 +1,10 @@
 # Histórico privado del score
 
-Desde el 9 de diciembre de 2026 se conserva una instantánea inicial calculada con las capturas reales publicadas, con sus fechas originales. No reconstruye scores de meses anteriores. La primera visita del propietario al histórico inicializa esa captura en el R2 ya vinculado a la web; después, las publicaciones no la sustituyen. Hasta esa primera visita, la captura inicial queda preparada en el Worker publicado y su archivo de despliegue. Ningún dato de una prueba se incluye como estadística.
+Desde el 9 de diciembre de 2026 se conservan capturas de los datos cargados por el propietario. La primera se crea automáticamente al terminar la carga completa de competiciones, con su identidad verificada; las posteriores llegan con las actualizaciones o con el guardado explícito. Recargar no añade otra primera captura ni sustituye las que ya existen.
+
+La referencia incluida en el Worker procede de las capturas publicadas. El arranque anterior la mostraba erróneamente como primer punto del histórico propio: podía dar España 0,718 mientras los datos de la sesión daban otra cifra. Esa referencia se conserva aparte para diagnóstico/catálogo; **se excluye de las curvas, listados, recuentos y diferencias del histórico propio**. No se borra ni se altera ningún archivo existente. Las capturas propias anteriores, si las hay, siguen siendo válidas y se conservan.
+
+Con una sola captura propia no hay variación entre fechas. La comparación de la sesión con el último guardado se etiqueta aparte. No se reconstruye historia pasada ni se sirven fixtures de prueba.
 
 ## Qué se conserva
 
@@ -56,3 +60,11 @@ Se pueden superponer hasta seis entidades del mismo tipo. Elige una, pulsa **Fij
 Cada curva tiene un color distinto, fechas alineadas y escala común 0–1. Los huecos y cambios de modelo/perfil/cobertura cortan cada curva independientemente. La tabla comparativa reúne scores y variaciones por fecha; debajo permanece el detalle de una entidad, con fuentes y composición del once. Las medidas ofrecidas son las que comparten todas las entidades seleccionadas. Al cambiar de tipo se limpia la comparación. La comparación se conserva durante la sesión, sin añadir escrituras al histórico.
 
 La consulta `GET /api/history/series?keys=...` acepta entre uno y seis IDs únicos, con la misma autorización y paginación de 40 registros. Lee y descodifica cada captura una vez, extrae las entidades pedidas y conserva `null` cuando faltan. La consulta antigua `?key=...` mantiene su formato y solo acepta una entidad. No se admiten consultas ambiguas con ambos parámetros, duplicados ni más de seis IDs. No se modifican scores ni el fingerprint del modelo.
+
+## Inicialización corregida de la primera captura propia
+
+`GET /latest` devuelve `referenceOnly: true` si todavía solo existe la referencia publicada (o no hay registros). El objeto de referencia, cuando existe, sirve para el catálogo; no es una captura propia. Series y listados excluyen su clave fija antigua. Sin otra captura propia, los deltas históricos son desconocidos (`Primera captura`), nunca la resta contra la referencia.
+
+El cliente espera una carga completa en modo normal y llama una vez a `POST /api/history` con `X-Grada-History-Initialize: 1` y los datos realmente cargados. El servidor comprueba propietario, origen, formato y cobertura completa y utiliza una clave inicial propia fija con escritura condicional. Dos pestañas no crean dos inicializaciones; un registro propio ya existente impide crear otra. Los POST normales conservan su contrato y los registros anteriores no se sobrescriben.
+
+El primer guardado automático solo empieza con identidad real del propietario; la credencial técnica de Sites carece de ella. Si faltan competiciones o se están consultando las capturas publicadas en modo de diagnóstico, se espera. El reintento de carga vuelve a comprobar la inicialización. Si coincide con una actualización normal, ésta espera al guardado que está en curso y después conserva también su propia captura, en lugar de perderla.

@@ -1,5 +1,5 @@
 'use strict';
-// One real starting point. Later builds retain it; no retrospective scores.
+// Published reference, separate from owner history. Retain it across builds.
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),root=path.resolve(__dirname,'..'),H=require('../dist/history.js'),data=require('../dist/history-data.js'),L=require('../dist/leagues.js'),C=require('../dist/combined.js');
 async function main(){
  const file=path.join(root,'dist/downloads/score-history-baseline.json');

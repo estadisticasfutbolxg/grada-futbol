@@ -1,7 +1,7 @@
 (function(root){
  'use strict';
- function create({document,fetcher,history:H,buildSnapshot,onChange=()=>{},leagueName=id=>id,currentRecord=()=>null,isVisible=()=>false,canSaveCurrent=()=>true}){
-  const get=id=>document.getElementById(id),pinned=new Set(),colors=new Map();let loadedKeys=[];let latest=null,changes={},catalog=new Map(),pending=[],points=[],cursor=null,selection='',generation=0,working=false,loading=null;
+ function create({document,fetcher,history:H,buildSnapshot,onChange=()=>{},leagueName=id=>id,currentRecord=()=>null,isVisible=()=>false,canSaveCurrent=()=>true,canInitialize=()=>true}){
+  const get=id=>document.getElementById(id),pinned=new Set(),colors=new Map(),initialPending=new Set();let initializing=null,saving=null,referenceOnly=false;let loadedKeys=[];let latest=null,changes={},catalog=new Map(),pending=[],points=[],cursor=null,selection='',generation=0,working=false,loading=null;
   const message=text=>{get('history-message').textContent=text;};
   async function request(url,options={}){const r=await fetcher(url,{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(120000),...options});if(!r.ok){let text;try{text=(await r.json()).error;}catch(_){}throw Error(text||'Histórico no disponible.');}return r.json();}
   function updateOptions(){
@@ -21,9 +21,13 @@
   function pointFor(p,key){return {...p,entry:p.entries?p.entries[key]??null:loadedKeys[0]===key?p.entry:null};}
   async function load(){
    if(loading)return loading;
-   loading=(async()=>{try{const result=await request('/api/history/latest');latest=result.current;changes=result.changes||{};catalog=new Map((latest?.entities||[]).map(e=>[e.key,e]));for(const key of pinned)if(!catalog.has(key))pinned.delete(key);updateOptions();message(latest?'Último registro: '+H.date(latest.createdAt)+' · '+latest.entities.length+' entidades.':'El histórico comienza con la primera captura guardada.');onChange();return true;}catch(error){message(error.message);return false;}finally{loading=null;}})();return loading;
+   loading=(async()=>{try{const result=await request('/api/history/latest');latest=result.current;referenceOnly=result.referenceOnly===true;changes=result.changes||{};catalog=new Map((latest?.entities||[]).map(e=>[e.key,e]));for(const key of pinned)if(!catalog.has(key))pinned.delete(key);updateOptions();message(referenceOnly?'La referencia publicada no es una captura de tu sesión. Se preparará la primera con todos tus datos cargados.':latest?'Último registro: '+H.date(latest.createdAt)+' · '+latest.entities.length+' entidades.':'El histórico comienza con la primera captura guardada.');onChange();return true;}catch(error){message(error.message);return false;}finally{loading=null;}})();return loading;
   }
-  async function save(newCapture=false){
+  async function save(newCapture=false,initial=false){
+   if(saving){const result=await saving;if(!newCapture)return result;return save(newCapture,initial);}
+   const job=performSave(newCapture,initial);saving=job;try{return await job;}finally{saving=null;}
+  }
+  async function performSave(newCapture=false,initial=false){
    if(working)return false;working=true;get('history-retry').hidden=true;get('history-save-current').disabled=true;
    try{
     message('Preparando la instantánea…');
@@ -32,26 +36,34 @@
      if(pending.length>=4)throw Error('Quedan cuatro registros pendientes. Reintenta el guardado antes de otra captura histórica.');
      const snapshot=await buildSnapshot(text=>message(text)),present=new Set(snapshot.entities.map(e=>e.key));
      for(const old of catalog.values())if(!present.has(old.key))snapshot.entities.push({...old,score:null,units:Object.fromEntries(Object.keys(old.units).map(k=>[k,null])),members:[],missing:['Fuera de la captura actual']});
-     H.validate(snapshot);pending.push(snapshot);
+     H.validate(snapshot);pending.push(snapshot);if(initial)initialPending.add(snapshot.id);
     }
-    while(pending.length){await request('/api/history',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(pending[0])});pending.shift();}
+    while(pending.length){const snapshot=pending[0];await request('/api/history',{method:'POST',headers:{'Content-Type':'application/json',...(initialPending.has(snapshot.id)?{'X-Grada-History-Initialize':'1'}:{})},body:JSON.stringify(snapshot)});initialPending.delete(snapshot.id);pending.shift();}
     await load();if(isVisible())await open();get('history-save-status').textContent='Histórico guardado en la web. Las variaciones comparan con el registro anterior.';return true;
    }catch(error){message(error.message);get('history-save-status').textContent='No se pudo guardar el histórico. Reintenta en Evolución sin cerrar esta pestaña; los datos actuales se conservan.';get('history-retry').hidden=false;return false;}
    finally{working=false;get('history-save-current').disabled=false;}
   }
+  async function initialize(){
+   if(initializing)return initializing;
+   initializing=(async()=>{if(!latest&&!await load())return false;if(!referenceOnly&&latest)return true;
+    if(!canInitialize()){message('La primera captura se guardará cuando termine la carga completa de competiciones. La referencia publicada no cuenta como histórico propio.');return false;}
+    return save(true,true);
+   })();try{return await initializing;}finally{initializing=null;}
+  }
   function delta(key,value,leagues,unit=null,profile=null){
    const entry=catalog.get(key),recorded=unit?entry?.units[unit]:entry?.score;
-   if(!latest||latest.modelHash!==H.modelHash||[...latest.leagues].sort().join('|')!==[...leagues].sort().join('|')||!Number.isFinite(value)||!Number.isFinite(recorded)||Math.abs(value-recorded)>1e-10||profile&&profile!==entry?.profile)return '';
+   if(referenceOnly||!latest||latest.modelHash!==H.modelHash||[...latest.leagues].sort().join('|')!==[...leagues].sort().join('|')||!Number.isFinite(value)||!Number.isFinite(recorded)||Math.abs(value-recorded)>1e-10||profile&&profile!==entry?.profile)return '';
    const d=unit?changes[key]?.units?.[unit]:changes[key];return d?H.deltaHTML({...d,reason:d.reason+' · Captura '+H.date(latest.createdAt)}):'';
   }
   function metricPoint(p){const unit=get('history-metric').value;if(!unit||unit==='score')return p;return {...p,entry:p.entry?{...p.entry,score:p.entry.units[unit]??null}:null};}
   function renderCurrent(){
-   const live=currentRecord(selection),saved=latest?.entities.find(e=>e.key===selection),unit=get('history-metric').value,actual=live?.entry;
+   const live=currentRecord(selection),saved=referenceOnly?null:latest?.entities.find(e=>e.key===selection),unit=get('history-metric').value,actual=live?.entry;
    const value=e=>unit&&unit!=='score'?e?.units?.[unit]??null:e?.score??null;
    if(!actual){get('history-current').innerHTML='<p class="note">Esta entidad no está disponible en los datos cargados de esta sesión. El histórico se conserva.</p>';get('history-save-current').hidden=true;return;}
-   const a={...actual,score:value(actual)},b=saved?{...saved,score:value(saved)}:null,change=H.change(live,latest,a,b);
+   const a={...actual,score:value(actual)},b=saved?{...saved,score:value(saved)}:null,change=H.change(live,referenceOnly?null:latest,a,b);
    const same=Number.isFinite(change.value)&&Math.abs(change.value)<1e-10;
-   get('history-current').innerHTML='<div><span>Score actual · esta sesión</span><strong>'+H.fmt(a.score)+'</strong></div><div><span>Último guardado'+(latest?' · '+H.esc(H.date(latest.createdAt)):'')+'</span><strong>'+H.fmt(b?.score)+'</strong></div><div><span>Diferencia con el guardado</span>'+H.deltaHTML(change)+'</div><p class="note">'+(same?'El score coincide con el último registro guardado.':'El estado cargado y el guardado son distintos o no son comparables. Los puntos del gráfico son capturas guardadas. Puedes registrar el estado actual conservando los anteriores.')+'</p>';
+   const explanation=referenceOnly?'Todavía no hay capturas propias. La referencia publicada se conserva aparte y se registrarán tus datos cuando termine la carga completa.':points.length===1?(same?'El score coincide con la única captura propia. Todavía no existe una evolución entre fechas.':'Solo hay una captura propia. La diferencia compara tu sesión actual con ese registro; no representa un cambio entre dos fechas históricas.'):same?'El score coincide con el último registro guardado.':'El estado cargado y el guardado son distintos o no son comparables. Los puntos del gráfico son capturas guardadas. Puedes registrar el estado actual conservando los anteriores.';
+   get('history-current').innerHTML='<div><span>Score actual · esta sesión</span><strong>'+H.fmt(a.score)+'</strong></div><div><span>Último guardado'+(latest&&!referenceOnly?' · '+H.esc(H.date(latest.createdAt)):'')+'</span><strong>'+H.fmt(b?.score)+'</strong></div><div><span>Diferencia con el guardado</span>'+H.deltaHTML(change)+'</div><p class="note">'+H.esc(explanation)+'</p>';
    get('history-save-current').hidden=false;get('history-save-current').disabled=working||!canSaveCurrent();
   }
   function render(){
@@ -66,20 +78,20 @@
     return '<tr><td class="highlight">'+H.fmt(a?.score)+'</td><td>'+H.deltaHTML(d)+'</td><td>'+H.esc(H.date(p.createdAt))+'</td><td>'+H.esc(original?original.formation==='—'?({POR:'Portero',DEF:'Defensa',DEF_FB:'Lateral',DEL:'Delantero',MED:'Mediocampo general',MED_ATT:'Mediocampo ofensivo',MED_DEF:'Mediocampo defensivo','team.minutes_weighted_mean':'Equipo'}[original.profile]||original.profile):original.formation:'Fuera de la captura')+'</td><td>'+(original?.minutes??'—')+'</td><td><details><summary>Ver datos'+(members?' y once':'')+'</summary><p class="note">'+H.esc(sources)+'</p><p class="note">Modelo '+H.esc(p.modelHash.slice(0,12))+' · '+p.leagues.length+' competiciones.</p>'+(original?.missing.length?'<p>'+H.esc(original.missing.join(', '))+'</p>':'')+(members?'<ul>'+members+'</ul>':'')+'</details></td></tr>';
    }).reverse().join('')+'</tbody></table></div>';
    get('history-more').hidden=!cursor;
-   if(plot.length<2)get('history-series-note').textContent='Esta es la primera captura. La evolución y sus cambios aparecerán al guardar otra actualización.';
+   if(plot.length<2)get('history-series-note').textContent=plot.length?'Solo hay una captura propia: todavía no existe una variación histórica entre fechas.':'Todavía no hay capturas propias. La referencia publicada se conserva aparte y no cuenta como evolución.';
    else get('history-series-note').textContent='Escala fija de 0 a 1. Los huecos y los cambios de modelo, perfil o cobertura cortan la línea. Un cambio también puede deberse a nuevos jugadores en la referencia o a otra alineación.';
   }
   async function series(append=false){
    const token=++generation,key=selection,keys=activeKeys();if(!key){points=[];cursor=null;render();return;}
    get('history-more').disabled=true;if(!append){points=[];cursor=null;render();}message('Cargando evolución…');
-   try{const result=await request('/api/history/series?'+(keys.length>1?'keys='+encodeURIComponent(keys.join(',')):'key='+encodeURIComponent(key))+(append&&cursor?'&cursor='+encodeURIComponent(cursor):''));if(token!==generation)return;loadedKeys=keys;points=append?[...points,...result.points]:result.points;cursor=result.cursor;render();message(keys.length>1?'Comparando '+keys.length+' entidades':catalog.get(key)?.name||'Evolución');}
+   try{const result=await request('/api/history/series?'+(keys.length>1?'keys='+encodeURIComponent(keys.join(',')):'key='+encodeURIComponent(key))+(append&&cursor?'&cursor='+encodeURIComponent(cursor):''));if(token!==generation)return;loadedKeys=keys;points=append?[...points,...result.points]:result.points;cursor=result.cursor;render();message(referenceOnly?'Esperando la primera captura de tus datos completos. La referencia publicada no cuenta como evolución.':keys.length>1?'Comparando '+keys.length+' entidades':catalog.get(key)?.name||'Evolución');}
    catch(error){if(token===generation)message(error.message);}
    finally{if(token===generation)get('history-more').disabled=false;}
   }
   function metricOptions(){const selected=get('history-metric').value||'score',keys=activeKeys(),e=catalog.get(selection),units=Object.keys(e?.units||{}).filter(unit=>keys.every(key=>Object.hasOwn(catalog.get(key).units,unit)));
    get('history-metric').innerHTML='<option value="score">Score general</option>'+units.map(k=>'<option value="'+H.esc(k)+'">'+H.esc(({POR:'Portería',DEF:'Defensa',MED:'Centro del campo',DEL:'Delantera',MED_ATT:'Mediocampo ofensivo',MED_DEF:'Mediocampo defensivo',ATTACK:'Ataque'}[k])||k)+'</option>').join('');get('history-metric').value=selected==='score'||units.includes(selected)?selected:'score';
   }
-  async function open(){if(!latest&&!await load())return;updateOptions();metricOptions();await series();}
+  async function open(){if(!latest&&!await load())return;if(referenceOnly&&!working)await initialize();updateOptions();metricOptions();await series();}
   get('history-pin').onclick=()=>{if(selection&&pinned.size<5)pinned.add(selection);renderSelection();message('Entidad fijada. Elige otra para comparar. Máximo seis curvas.');};
   get('history-clear').onclick=()=>{pinned.clear();metricOptions();return series();};
   get('history-selection').onclick=event=>{const button=event.target?.closest?.('button'),remove=button?.dataset.historyRemove,focus=button?.dataset.historyFocus;if(remove){const keys=activeKeys();if(keys.length<2)return;pinned.delete(remove);if(selection===remove)selection=[...pinned][0]||keys.find(key=>key!==remove);get('history-search').value='';updateOptions();metricOptions();return series();}if(focus){if(focus!==selection){pinned.delete(focus);pinned.add(selection);selection=focus;}get('history-search').value='';updateOptions();metricOptions();render();}};
@@ -88,7 +100,7 @@
   get('history-search').oninput=()=>{const before=selection;updateOptions();if(before!==selection){metricOptions();series();}};
   get('history-entity').onchange=()=>{selection=get('history-entity').value;metricOptions();return series();};
   get('history-metric').onchange=render;get('history-more').onclick=()=>series(true);get('history-retry').onclick=()=>save();get('history-reload').onclick=async()=>{await load();await open();};
-  return {load,save,open,delta,get pending(){return pending;}};
+  return {load,initialize,save,open,delta,get pending(){return pending;}};
  }
  const api={create};if(typeof module==='object'&&module.exports)module.exports=api;else root.GradaHistoryUI=api;
 })(typeof window==='object'?window:globalThis);
