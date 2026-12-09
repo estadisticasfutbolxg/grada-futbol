@@ -43,3 +43,11 @@ test('a pinned owner ID also protects history against a different ID with the sa
  const r=await api.handle(request('/latest',null,{...user,'oai-authenticated-user-id':'different-owner-id'}),e,{now,baseline:async()=>snapshot()});
  assert.equal(r.status,403);assert.equal(e.BUCKET.objects.size,1);
 });
+
+test('multi-entity series reads every snapshot once, keeps missing values and shares pagination',async()=>{
+ const e=env();let s=snapshot();s.entities.push({...s.entities[0],key:'player:200',name:'Second isolated player',score:0});assert.equal((await api.handle(request('',s),e,{now})).status,200);
+ s=snapshot({createdAt:new Date(now()+60000).toISOString(),score:.6});s.entities.push({...s.entities[0],key:'player:200',name:'Second isolated player',score:null});await api.handle(request('',s),e,{now});
+ let reads=0;const get=e.BUCKET.get;e.BUCKET.get=async key=>{if(key.startsWith(api.prefix))reads++;return get(key);};
+ const r=await api.handle(request('/series?keys=player:100,player:200'),e,{now}),result=await r.json();assert.equal(r.status,200);assert.equal(reads,2);assert.equal(result.points.length,2);assert.equal(result.points[0].entries['player:100'].score,.6);assert.equal(result.points[0].entries['player:200'].score,null);assert.equal(result.points[1].entries['player:200'].score,0);
+ for(const query of ['key=player:100,player:200','keys=player:100,player:100','keys=player:100&key=player:200','keys=','keys=player:100,../owner/config','keys='+Array.from({length:7},(_,i)=>'player:'+i).join(',')])assert.equal((await api.handle(request('/series?'+query),e,{now})).status,400);
+});

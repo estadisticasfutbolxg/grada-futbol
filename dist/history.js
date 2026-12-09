@@ -44,18 +44,21 @@
   const sign=Math.abs(n)<.0005?'=':n>0?'+':'−',style=Math.abs(n)<.0005?'neutral':n>0?'up':'down';
   return '<small class="history-delta history-'+style+'" title="'+esc(delta.reason)+'">'+sign+(sign==='='?' sin cambio visible':fmt(Math.abs(n)))+'</small>';
  }
- function seriesChart(points){
-  if(!points.length)return '<p class="empty">Todavía no hay capturas para esta entidad.</p>';
-  const rows=[...points].sort((a,b)=>Date.parse(a.createdAt)-Date.parse(b.createdAt)),width=860,height=300,left=55,right=25,top=22,bottom=52;
-  const times=rows.map(p=>Date.parse(p.createdAt)),min=Math.min(...times),max=Math.max(...times),x=t=>left+(max===min?.5:(t-min)/(max-min))*(width-left-right),y=v=>top+(1-v)*(height-top-bottom);
+ const palette=Object.freeze(['#236347','#2563a6','#a44173','#9a620c','#7050ac','#087e85']);
+ function comparisonChart(series){
+  const groups=series.slice(0,6),all=groups.flatMap(s=>s.points);if(!all.length)return '<p class="empty">Todavía no hay capturas para esta selección.</p>';
+  const width=860,height=300,left=55,right=25,top=22,bottom=52,times=all.map(p=>Date.parse(p.createdAt)),min=Math.min(...times),max=Math.max(...times),x=t=>left+(max===min ? .5 : (t-min)/(max-min))*(width-left-right),y=v=>top+(1-v)*(height-top-bottom);
   let lines='',dots='';
-  rows.forEach((p,i)=>{const a=p.entry;if(!finite(a?.score))return;const px=x(times[i]),py=y(a.score),previous=rows[i-1],d=previous&&change(p,previous,a,previous.entry);
-   if(previous&&finite(previous.entry?.score)&&finite(d.value))lines+='<line class="'+(d.value<0?'history-fall':'history-rise')+'" x1="'+x(times[i-1])+'" y1="'+y(previous.entry.score)+'" x2="'+px+'" y2="'+py+'"/>';
-   dots+='<circle cx="'+px+'" cy="'+py+'" r="5" tabindex="0"><title>'+esc(date(p.createdAt)+' · '+fmt(a.score)+(d?' · '+d.reason:''))+'</title></circle>';
+  groups.forEach((group,index)=>{const color=/^#[0-9a-f]{6}$/i.test(group.color||'')?group.color:palette[index],rows=[...group.points].sort((a,b)=>Date.parse(a.createdAt)-Date.parse(b.createdAt));
+   rows.forEach((p,i)=>{const a=p.entry;if(!finite(a?.score))return;const px=x(Date.parse(p.createdAt)),py=y(a.score),previous=rows[i-1],d=previous&&change(p,previous,a,previous.entry);
+    if(previous&&finite(previous.entry?.score)&&finite(d.value))lines+='<line data-history-series="'+esc(group.key)+'" stroke="'+color+'" class="'+(groups.length===1&&d.value<0?'history-fall':'history-rise')+'" x1="'+x(Date.parse(previous.createdAt))+'" y1="'+y(previous.entry.score)+'" x2="'+px+'" y2="'+py+'"/>';
+    dots+='<circle data-history-series="'+esc(group.key)+'" fill="'+color+'" cx="'+px+'" cy="'+py+'" r="5" tabindex="0"><title>'+esc((group.name?group.name+' · ':'')+date(p.createdAt)+' · '+fmt(a.score)+(d?' · '+d.reason:''))+'</title></circle>';
+   });
   });
   const grid=[0,.25,.5,.75,1].map(v=>'<line x1="'+left+'" x2="'+(width-right)+'" y1="'+y(v)+'" y2="'+y(v)+'"/><text x="'+(left-12)+'" y="'+(y(v)+4)+'" text-anchor="end">'+v.toLocaleString('es-ES')+'</text>').join('');
-  return '<svg class="history-chart" viewBox="0 0 '+width+' '+height+'" role="img" aria-label="Evolución del score de cero a uno. La tabla muestra todos los valores y cambios."><g class="history-grid">'+grid+'</g><g class="history-line">'+lines+'</g><g class="history-points">'+dots+'</g><text x="'+left+'" y="'+(height-16)+'">'+esc(date(rows[0].createdAt))+'</text><text text-anchor="end" x="'+(width-right)+'" y="'+(height-16)+'">'+esc(date(rows.at(-1).createdAt))+'</text></svg>';
+  return '<svg class="history-chart" viewBox="0 0 '+width+' '+height+'" role="img" aria-label="Evolución comparada del score de cero a uno. La tabla muestra valores y cambios."><g class="history-grid">'+grid+'</g><g class="history-line">'+lines+'</g><g class="history-points">'+dots+'</g><text x="'+left+'" y="'+(height-16)+'">'+esc(date(new Date(min).toISOString()))+'</text><text text-anchor="end" x="'+(width-right)+'" y="'+(height-16)+'">'+esc(date(new Date(max).toISOString()))+'</text></svg>';
  }
- const api={schema,modelHash,kinds,playerKey,teamKey,validate,change,deltaHTML,seriesChart,fmt,date,esc};
+ function seriesChart(points){return comparisonChart([{key:'single',name:'',points}]);}
+ const api={schema,modelHash,kinds,playerKey,teamKey,validate,change,deltaHTML,seriesChart,comparisonChart,palette,fmt,date,esc};
  if(typeof module==='object'&&module.exports)module.exports=api;else root.GradaHistory=api;
 })(typeof window==='object'?window:globalThis);

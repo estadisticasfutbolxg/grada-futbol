@@ -1,10 +1,11 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),ui=require('../dist/history-ui.js'),H=require('../dist/history.js'),api=require('../worker/history.cjs'),{snapshot,bucket,moment}=require('./helpers/history.cjs');
-function client({baselineScore=.2,liveScore=null,customScore=null,canSave=true}={}){
+function client({baselineScore=.2,liveScore=null,customScore=null,canSave=true,extraEntities=0,entityUnits={}}={}){
  const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,{value:'',textContent:'',innerHTML:'',hidden:false,disabled:false});return nodes.get(id);};
  const env={BUCKET:bucket(),GRADA_OWNER_EMAIL:'owner@example.test'},headers={'oai-authenticated-user-id':'owner','oai-authenticated-user-email':'owner@example.test'},history={...H,modelHash:'a'.repeat(64)};let fail=false,built=0,changed=0;
- const fetcher=async(path,options={})=>{if(fail&&options.method==='POST')return new Response(JSON.stringify({error:'Storage failure'}),{status:503});return api.handle(new Request('https://grada.test'+path,{...options,headers:{...headers,...(options.headers||{}),...(options.method==='POST'?{Origin:'https://grada.test'}:{})}}),env,{now:()=>Date.parse(moment)+300000,baseline:async()=>snapshot({score:baselineScore,createdAt:'2026-12-08T12:00:00.000Z'})});};
- const controller=ui.create({document:{getElementById:get},fetcher,history,isVisible:()=>true,canSaveCurrent:()=>canSave,currentRecord:key=>liveScore===null?null:{...snapshot(),entry:{...snapshot().entities[0],key,score:liveScore}},buildSnapshot:async()=>{built++;return snapshot({score:customScore??(.4+(.1*built)),id:String(built).repeat(8)+'-1111-4111-8111-111111111111',createdAt:new Date(Date.parse(moment)+built*60000).toISOString()});},onChange:()=>changed++});
+ const capture=options=>{const s=snapshot(options);for(let i=1;i<=extraEntities;i++)s.entities.push({...s.entities[0],key:'player:'+(100+i),name:'Isolated comparison '+i});for(const e of s.entities)if(entityUnits[e.key])e.units=entityUnits[e.key];if(extraEntities)s.entities.push({...s.entities[0],key:'nation:ESP',kind:'nation',name:'Isolated Spain',score:null});return s;};
+ const fetcher=async(path,options={})=>{if(fail&&options.method==='POST')return new Response(JSON.stringify({error:'Storage failure'}),{status:503});return api.handle(new Request('https://grada.test'+path,{...options,headers:{...headers,...(options.headers||{}),...(options.method==='POST'?{Origin:'https://grada.test'}:{})}}),env,{now:()=>Date.parse(moment)+300000,baseline:async()=>capture({score:baselineScore,createdAt:'2026-12-08T12:00:00.000Z'})});};
+ const controller=ui.create({document:{getElementById:get},fetcher,history,isVisible:()=>true,canSaveCurrent:()=>canSave,currentRecord:key=>liveScore===null?null:{...snapshot(),entry:{...snapshot().entities[0],key,score:liveScore}},buildSnapshot:async()=>{built++;return capture({score:customScore??(.4+(.1*built)),id:String(built).repeat(8)+'-1111-4111-8111-111111111111',createdAt:new Date(Date.parse(moment)+built*60000).toISOString()});},onChange:()=>changed++});
  return {get,controller,env,fail:value=>{fail=value;},built:()=>built,changed:()=>changed,history};
 }
 test('loads durable history, shows a signed change only for the matching live score, and graphs updates',async()=>{
@@ -33,4 +34,26 @@ test('current session and last snapshot are distinct, and saving preserves the e
 test('manual capture waits for a source update to finish',async()=>{
  const c=client({liveScore:.702,canSave:false});await c.controller.load();await c.controller.open();assert.equal(c.get('history-save-current').disabled,true);
  await c.get('history-save-current').onclick();assert.equal(c.built(),0);assert.equal(c.env.BUCKET.objects.size,1);assert(c.get('history-message').textContent.includes('Espera'));
+});
+
+
+test('pins six curves, keeps unique stable colors, removes and focuses without losing other entities',async()=>{
+ const c=client({extraEntities:6});await c.controller.load();await c.controller.open();c.get('history-entity').value='player:100';await c.get('history-entity').onchange();
+ for(let i=0;i<5;i++){c.get('history-pin').onclick();c.get('history-entity').value='player:'+(101+i);await c.get('history-entity').onchange();}
+ let chart=c.get('history-chart').innerHTML;assert.equal((chart.match(/<circle /g)||[]).length,6);assert.equal(c.get('history-pin').disabled,true);
+ const color=key=>new RegExp('data-history-series="'+key+'" fill="(#[a-f0-9]+)"').exec(c.get('history-chart').innerHTML)?.[1];const first=color('player:100');assert(first);assert.equal(new Set(Array.from({length:6},(_,i)=>color('player:'+(100+i)))).size,6);
+ assert(c.get('history-comparison-table').innerHTML.includes('Isolated comparison 5'));
+ await c.get('history-selection').onclick({target:{closest:()=>({dataset:{historyRemove:'player:102'}})}});assert.equal((c.get('history-chart').innerHTML.match(/<circle /g)||[]).length,5);assert.equal(color('player:100'),first);
+ c.get('history-selection').onclick({target:{closest:()=>({dataset:{historyFocus:'player:100'}})}});assert.equal(c.get('history-entity').value,'player:100');assert.equal((c.get('history-chart').innerHTML.match(/<circle /g)||[]).length,5);assert(c.get('history-chart').innerHTML.includes('player:105'));
+ await c.get('history-clear').onclick();assert.equal((c.get('history-chart').innerHTML.match(/<circle /g)||[]).length,1);
+ c.get('history-kind').value='nation';await c.get('history-kind').onchange();assert(c.get('history-selection').innerHTML.includes('Isolated Spain'));assert(!c.get('history-selection').innerHTML.includes('player:100'));
+});
+
+
+test('comparison offers only shared measures and a failed search keeps the current curves',async()=>{
+ const c=client({extraEntities:1,entityUnits:{'player:100':{DEF:.4,POR:.5},'player:101':{DEF:.6}}});await c.controller.load();await c.controller.open();
+ c.get('history-entity').value='player:100';await c.get('history-entity').onchange();c.get('history-pin').onclick();c.get('history-metric').value='POR';
+ c.get('history-entity').value='player:101';await c.get('history-entity').onchange();assert(c.get('history-metric').innerHTML.includes('value="DEF"'));assert(!c.get('history-metric').innerHTML.includes('value="POR"'));assert.equal(c.get('history-metric').value,'score');
+ c.get('history-search').value='no such name';c.get('history-search').oninput();assert.equal(c.get('history-entity').value,'player:101');assert(c.get('history-search-note').textContent.includes('Sin coincidencias'));
+ assert.equal((c.get('history-chart').innerHTML.match(/<circle /g)||[]).length,2);
 });
