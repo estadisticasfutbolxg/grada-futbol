@@ -93,3 +93,7 @@ Understat conserva código, importador, pruebas y capturas originales en archivo
 ## Identidad visual de clubes y competiciones
 
 `dist/branding.js` resuelve escudos desde IDs FotMob de equipos verificados, clubes canónicos de jugadores y banderas por liga; no participa en matching ni métricas. `scripts/download_club_badges.py` genera una caché de PNG validada, ignorada en Git. `build_worker.py` incluye escudos locales, banderas SVG pasivas revisadas y su licencia, con rutas limitadas; la UI conserva texto/fallback y no amplía CSP ni pide imágenes externas. [Procedencia y reproducción](ASSETS.md).
+
+## Histórico privado
+
+`history.js` define formato, validación, cambios y gráfico; `history-data.js` construye instantáneas con el modelo canónico; `history-ui.js` consulta y guarda. `worker/history.cjs` conserva archivos inmutables comprimidos en el R2 existente, con autorización de propietario. [Contrato, límites y primer arranque](HISTORY.md).

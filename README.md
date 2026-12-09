@@ -36,6 +36,7 @@ Requiere Python 3.11+, Node 22+ e Internet, sin instalar paquetes ni contratar u
 ```sh
 python scripts/import_leagues.py --all --squads --profiles
 python scripts/download_club_badges.py
+node scripts/build_history_baseline.cjs
 python scripts/build_worker.py
 node scripts/serve.mjs 8000
 ```

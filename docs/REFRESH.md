@@ -1,5 +1,9 @@
 # Actualización general y scores
 
+## Instantánea histórica de cada actualización
+
+Al terminar una actualización con alguna fuente validada se guarda el score canónico de toda la referencia cargada, los equipos por ámbito, los onces y las selecciones. La sección Evolución muestra cambios y gráficos. La captura inicial está preparada con las fuentes publicadas; se inicializa en R2 en la primera lectura del propietario. Los fallos de guardado se indican por separado de la actualización de estadísticas. [Formato, persistencia, límites y primer arranque](HISTORY.md).
+
 ## Preservación de conversión durante la actualización
 
 Al recuperar campos de una ficha antigua, se conserva la conversión publicada de una captura posterior con su propia fecha/minutos/PJ si los nuevos recuentos no forman una pareja compatible o son más antiguos. No se calcula un porcentaje con goles recientes y tiros antiguos. Los derivados obsoletos siguen eliminándose. Al sumar torneos se conserva la muestra parcial conocida de conversión cuando otros recuentos no tienen minutos fiables.
@@ -122,6 +126,7 @@ El 9 de noviembre el propietario solicitó conservar los datos mientras gestiona
 
 ```sh
 python scripts/import_leagues.py --all --profiles
+node scripts/build_history_baseline.cjs
 python scripts/build_worker.py
 node scripts/serve.mjs 8000
 ```

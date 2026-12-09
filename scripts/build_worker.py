@@ -63,6 +63,12 @@ def validate_flag(body):
 
 def build():
     modules = {}
+    model_digest = hashlib.sha256()
+    for name in sorted(json.loads((ROOT / 'scripts/history-model-files.json').read_text())):
+        model_digest.update((name + '\0').encode())
+        model_digest.update((ROOT / name).read_bytes())
+        model_digest.update(b'\0')
+    model_hash = model_digest.hexdigest()
 
     def include(path):
         path = path.resolve()
@@ -71,7 +77,7 @@ def build():
         key = path.relative_to(ROOT).as_posix()
         if key in modules:
             return key
-        source = path.read_text()
+        source = path.read_text().replace("__GRADA_SCORE_MODEL_HASH__", model_hash)
         modules[key] = None
         dependencies = {}
         if path.suffix == '.json':
@@ -86,9 +92,9 @@ def build():
 
     entry = include(ROOT / 'worker/app.cjs')
     assets = {}
-    client_files = ['index.html','style.css','leagues.json','leagues.js','team-standings.json','standings.js','metrics.js','sampling.js','fairplay.js','security.js','understat.js','laliga.js','roles.js','nationality.js','fotmob.js','identity.js','positions.js','combined.js','competitions.js','scopes.js','clubs.js','branding.js','filters.js','radar.js','squads.js','scores.js','formations.js','nations.js','ideal.js','explore.js','components.js','profiles.js','refresh.js','owner.js','dates.js','fantasy-analysis.js','distributions.js','chart-zoom.js','app.js']
+    client_files = ['index.html','style.css','leagues.json','leagues.js','team-standings.json','standings.js','metrics.js','sampling.js','fairplay.js','security.js','understat.js','laliga.js','roles.js','nationality.js','fotmob.js','identity.js','positions.js','combined.js','competitions.js','scopes.js','clubs.js','branding.js','filters.js','radar.js','squads.js','scores.js','formations.js','nations.js','ideal.js','explore.js','components.js','profiles.js','refresh.js','owner.js','dates.js','fantasy-analysis.js','distributions.js','chart-zoom.js','history.js','history-data.js','history-ui.js','app.js']
     files = [ROOT / 'dist' / filename for filename in client_files]
-    client_bodies = {filename: (ROOT / 'dist' / filename).read_bytes() for filename in client_files}
+    client_bodies = {filename: (ROOT / 'dist' / filename).read_bytes().replace(b'__GRADA_SCORE_MODEL_HASH__', model_hash.encode()) for filename in client_files}
     # Preserve the source script order in one immutable browser request. Individual
     # modules remain available for diagnostics and ordinary local development.
     markup = client_bodies['index.html'].decode()
@@ -145,6 +151,11 @@ def build():
         mime = {'.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.txt': 'text/plain', '.csv': 'text/csv; charset=utf-8'}[path.suffix]
         content_type = mime if path.suffix == '.png' else mime + '; charset=utf-8'
         assets['/' + path.relative_to(ROOT / 'dist').as_posix()] = {'type': content_type, 'sha': hashlib.sha256(body).hexdigest(), 'gzip': base64.b64encode(gzip.compress(body, mtime=0)).decode()}
+    baseline = ROOT / 'dist/downloads/score-history-baseline.json'
+    if not baseline.is_file():
+        raise ValueError('Run node scripts/build_history_baseline.cjs first')
+    body = baseline.read_bytes()
+    assets['/__history-baseline.json'] = {'type': 'application/json; charset=utf-8', 'sha': hashlib.sha256(body).hexdigest(), 'gzip': base64.b64encode(gzip.compress(body, mtime=0)).decode()}
     # ID aliases preserve bookmarks without serving the archived provider data.
     legacy = subprocess.run(['node', str(ROOT / 'scripts/build_legacy_links.cjs')], cwd=ROOT, capture_output=True, check=True, text=True)
     aliases = json.loads(legacy.stdout)
