@@ -1,5 +1,13 @@
 # Estado comprobado de GRADA
 
+## Primera captura con datos del propietario · publicación privada · 9 de diciembre de 2026
+
+Corregido el arranque del histórico: la referencia publicada (España 0,7175104912848889) se conserva aparte y no cuenta como captura propia ni interviene en curvas, recuentos o variaciones. La primera captura propia se crea automáticamente con los datos cargados de la sesión, tras completar las 17 competiciones. Con un único punto propio no existe variación histórica. Inicialización idempotente entre pestañas; registros propios existentes preservados y actualizaciones concurrentes serializadas. [Contrato](HISTORY.md).
+
+57 archivos Node, ESLint, documentación y diff correctos; CI correcto. Pruebas API/controlador para referencia 0,718 frente a sesión 0,702, inicialización repetida/concurrente, cobertura, registros existentes y comparaciones. Son fixtures, no datos introducidos en producción. VM/DOM del Worker final: 17 competiciones/34 capturas, 7.907 entidades y getter coherente con Selecciones. Sin acceso a los datos del navegador del usuario ni QA visual. [Evidencia](../loop/tasks/20261209-codex-history-initialization.md).
+
+[PR #120](https://github.com/estadisticasfutbolxg/grada-futbol/pull/120) integrado. **v63**, fuente `16e9df87cf20b3436682dfb3d33c9ffda301ead6`, despliegue `appgdep_6b19ba5e3994819181478e2a5887e56c` succeeded. Worker `775a0a9ce5c78bec199d9183e5de4d3cd2f77f162c98a6561491ec26b2158168`. Solo propietario, política revisión 3 y entorno revisión 1 conservados. Modelo, SQLite y capturas fuente intactos; cero jugadores/partidos descargados o actualizados.
+
 ## Comparación de varias evoluciones · publicación privada · 9 de diciembre de 2026
 
 Evolución superpone hasta seis entidades del mismo tipo: jugadores, equipos, onces o selecciones. **Fijar para comparar** mantiene una curva al elegir otra. Leyenda con colores distintos y estables, retirada/foco sin perder otras entidades, restablecer a una curva y tabla comparativa por fecha; detalle independiente de la entidad seleccionada. Medidas compartidas, eje temporal común, escala 0–1 y cortes por ausencia/modelo/perfil/cobertura. La consulta múltiple descodifica cada captura una vez, con autorización/paginación y compatibilidad del parámetro antiguo. [Contrato](HISTORY.md#comparar-varias-evoluciones).
