@@ -238,6 +238,33 @@ function val(p,k) {
   const decimals = scoreKeys.has(k)||k==='xgPerShot'?3:['xg','xa','xga','xgaOnTarget','psxg','prevented','delta','xgot'].includes(k)?2:view==='rankings'&&rankingAxisKeys.has(k)?2:factor || Object.hasOwn(GradaMetrics.perMatch,k) || GradaMetrics.fixedRates[k] || unit === '90' && rates.has(k) ? 2 : ['xg','xa','xgaOnTarget','psxg','psxgEfficiency','delta','conversion','savepct','xga','psxg','prevented','minutes','accuracy','xgot','shotsPer90',...GradaFotmob.publishedRates,...GradaFotmob.percentages].includes(k) ? 1 : 0;
   return new Intl.NumberFormat('es-ES',{minimumFractionDigits:scoreKeys.has(k)?3:view==='rankings'&&rankingAxisKeys.has(k)?2:factor?2:0,maximumFractionDigits:decimals}).format(n)+(factor?'×':'')+scoreDelta(p,k,n);
 }
+function historyScopeModel(scope){
+  const context=scoreContext(),target=scope==='all'?context.reference:GradaLeagues.group(scope)?groupData(scope):datasets.get(scope)?.combined;
+  if(!target)return null;
+  if(!context.aligned.has(target))context.aligned.set(target,GradaCompetitions.alignPositions(target,context.reference.players));
+  return historicalModel(context.aligned.get(target));
+}
+function currentHistoryRecord(key){
+  if(!loaded)return null;const context=scoreContext();context.historyCurrent??=new Map();
+  if(context.historyCurrent.has(key))return context.historyCurrent.get(key);
+  let entry=null;
+  if(key.startsWith('player:')){
+    const model=historyScopeModel('all'),p=model.data.players.find(p=>GradaHistory.playerKey(p)===key),q=p&&model.players.get(p);
+    if(p)entry={key,kind:'player',name:p.name,score:q?.score??null,profile:q?.profileKey||p.pos,units:{}};
+  }else if(key.startsWith('team:')){
+    const scope=key.split('@')[1],model=historyScopeModel(scope),p=model?.data.teams.find(p=>GradaHistory.teamKey(p,scope)===key);
+    if(p)entry={key,kind:'team',name:p.name,score:model.teams.get(p)?.score??null,profile:'team.minutes_weighted_mean',units:Object.fromEntries([...model.units].map(([id,s])=>[id,s.teams.get(String(p.id))?.area??null]))};
+  }else if(key.startsWith('nation:')||key.startsWith('ideal:')){
+    const model=historyScopeModel('leagues');let group,method;
+    if(key.startsWith('nation:')){if(!nationCache.has(model))nationCache.set(model,GradaNations.build(model));const nations=nationCache.get(model);group=nations.countries.find(c=>'nation:'+c.code===key);method=nations.method;}
+    else{if(!idealCache.has(model))idealCache.set(model,GradaIdeal.build(model,{datasets:context.inputs}));const ideal=idealCache.get(model),parts=key.split(':');
+      if(parts[1]==='club'){const team=ideal.data.teams.find(t=>t.league_key===parts[2]&&String(t.sourceRecords?.FotMob?.id)===parts[3]);if(team)group=GradaIdeal.club(ideal,team.id);}
+      else group=ideal.groups.find(g=>'ideal:'+g.id===key);method=ideal.method;
+    }
+    if(group)entry={key,kind:key.startsWith('nation:')?'nation':'ideal',name:group.name,score:group.score,profile:(key.startsWith('nation:')?'nation.':'ideal.')+method,units:Object.fromEntries(Object.entries(group.units||{}).map(([k,v])=>[k,v.score??null]))};
+  }
+  const result={modelHash:GradaHistory.modelHash,season:'2026/27',leagues:historyLeagues(),entry};context.historyCurrent.set(key,result);return result;
+}
 function historyLeagues(){return scoreContext().inputs.map(d=>d.metadata.league_key);}
 function scoreDelta(p,key,value){
   if(!scoreHistory||!scoreKeys.has(key))return '';
@@ -815,9 +842,9 @@ $('#analysis-y').onchange=()=>{analysisY=$('#analysis-y').value;renderDistributi
 $('#ideal-club').onchange=()=>{selectedIdealClub=$('#ideal-club').value;renderIdeal();};
 $('#nation-select').onchange=()=>{selectedNation=$('#nation-select').value;renderNations();};
 $('#nation-complete').onchange=renderNations;
-scoreHistory=GradaHistoryUI.create({leagueName:id=>GradaLeagues.get(id).name,document:{getElementById:id=>$('#'+id)},fetcher:(...args)=>fetch(...args),history:GradaHistory,
+scoreHistory=GradaHistoryUI.create({currentRecord:currentHistoryRecord,isVisible:()=>view==='history',canSaveCurrent:()=>!refreshing&&!loadingCaptures,leagueName:id=>GradaLeagues.get(id).name,document:{getElementById:id=>$('#'+id)},fetcher:(...args)=>fetch(...args),history:GradaHistory,
   buildSnapshot:onProgress=>GradaHistoryData.build(scoreContext().inputs,{reference:scoreContext().reference,getModel:historicalModel,id:crypto.randomUUID(),onProgress}),
-  onChange:()=>{if(!loaded)return;if(['overview','players','teams','rankings'].includes(view))renderTable();else if(view==='nations')renderNations();else if(view==='ideal')renderIdeal();else if(view==='history')void scoreHistory.open();}
+  onChange:()=>{if(!loaded)return;if(['overview','players','teams','rankings'].includes(view))renderTable();else if(view==='nations')renderNations();else if(view==='ideal')renderIdeal();}
 });
 GradaOwner.init({onRefresh:refreshData});
 $('#refresh').onclick = () => GradaOwner.open();
