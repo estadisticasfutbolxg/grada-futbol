@@ -1,8 +1,18 @@
 # Actualización general y scores
 
+## Datos compartidos entre móvil y escritorio
+
+La versión del 10 de diciembre conserva las capturas completas ESPN/FotMob de cada competición en el R2 privado existente. Al abrir la web se leen las capturas compartidas, publicadas y respaldos del navegador; se eligen con las mismas reglas de actualidad y recuperación de fichas verificadas. Los datos locales más recientes se migran automáticamente al servidor. En cargas posteriores, si el estado ya coincide, no se vuelve a subir. IndexedDB queda como respaldo; no es la única copia de las actualizaciones.
+
+Cada actualización sincroniza las capturas completas, incluidas las fichas enriquecidas y la procedencia por campo, antes de guardar el histórico. No se consulta a los proveedores por abrir o sincronizar la web. El score conserva su cálculo y referencia de todas las competiciones cargadas. Si falla la red o el almacenamiento se conserva el respaldo local con un aviso y botón Reintentar, y se evita guardar scores nuevos en el histórico desde datos sin sincronizar. Las fechas estadísticas originales no se sustituyen por la fecha de guardado.
+
+`/api/captures?league=<id>` admite GET/POST exclusivamente del propietario. POST exige mismo origen, JSON acotado a 12 MiB y dos fuentes validadas de la liga/temporada activa, con cobertura combinada completa. Captura comprimida por competición, escritura condicional por ETag con mezcla/reintento acotado ante conflictos. No admite Understat ni ligas retiradas. Respuestas privadas sin caché; validación y compresión con dos trabajos simultáneos. No modifica la audiencia ni expone R2 directamente.
+
+La migración requiere abrir primero el dispositivo que contiene las actualizaciones locales que aún no se han compartido. Los otros dispositivos las recibirán al cargar o reintentar; una pestaña abierta no recibe cambios en tiempo real. La consulta `datos=publicados` sigue siendo una vista explícita de la publicación y omite la sincronización sin borrar copias locales.
+
 ## Instantánea histórica de cada actualización
 
-Al terminar una actualización con alguna fuente validada se guarda el score canónico de toda la referencia cargada, los equipos por ámbito, los onces y las selecciones. La sección Evolución muestra cambios y gráficos. La captura inicial está preparada con las fuentes publicadas; se inicializa en R2 en la primera lectura del propietario. Los fallos de guardado se indican por separado de la actualización de estadísticas. [Formato, persistencia, límites y primer arranque](HISTORY.md).
+Al terminar una actualización con alguna fuente validada se guarda el score canónico de toda la referencia cargada, los equipos por ámbito, los onces y las selecciones. La sección Evolución muestra cambios y gráficos. La primera captura propia se prepara con los datos cargados del propietario tras completar la sincronización. La referencia publicada se conserva aparte y no cuenta como evolución. Los fallos de guardado se indican por separado de la actualización de estadísticas. [Formato, persistencia, límites y primer arranque](HISTORY.md).
 
 ## Preservación de conversión durante la actualización
 

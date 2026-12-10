@@ -5,6 +5,7 @@ const fotmob=require('../dist/fotmob.js');
 const espn=require('../dist/laliga.js');
 const owner=require('./owner.cjs');
 const history=require('./history.cjs');
+const captures=require('./captures.cjs');
 const running=new Map(),localCache=new Map();
 const rosters=new Map();
 // Two decoded captures cover the two simultaneous refresh leagues. Retaining
@@ -104,6 +105,7 @@ function snapshot(path){
 async function handle(request,assets,{cache=sharedCache(),fetcher=fetch,now=Date.now,env={}}={}){
  const url=new URL(request.url);
  if(url.pathname.startsWith('/api/owner/'))return owner.handle(request,env,now);
+ if(url.pathname==='/api/captures'||url.pathname.startsWith('/api/captures/'))return captures.handle(request,env);
  if(url.pathname==='/api/history'||url.pathname.startsWith('/api/history/'))return history.handle(request,env,{now,baseline:assets['/__history-baseline.json']?()=>assetJSON(assets['/__history-baseline.json']):null});
  if(url.pathname.startsWith('/__history'))return new Response('No encontrado.',{status:404});
  if(url.pathname.startsWith('/api/')){

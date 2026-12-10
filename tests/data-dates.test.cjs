@@ -54,7 +54,7 @@ test('every page renders the shared panel, including nations, and keeps its expa
 test('refresh controller shows accepted capture dates and retained failures, even when every next request fails',async()=>{
  const h=harness(),before=sample(),after=structuredClone(before);after.metadata.sources.FotMob.imported_at=profile;
  h.context.GradaRefresh={...h.context.GradaRefresh,refresh:async()=>({state:{combined:after,fotmob:after},checked:['fotmob'],updated:['fotmob'],failed:['understat','espn']}),report:()=>({})};
- h.run("data=fixture;loaded=true;datasets.set('laliga',{combined:fixture});captureStore.set=async()=>true;activateLeague=()=>{data=datasets.get('laliga').combined;};showRefreshReport=()=>'';updateRefreshButton=()=>{};",{fixture:before});
+ h.run("data=fixture;loaded=true;for(const l of GradaLeagues.list())datasets.set(l.id,{combined:fixture});captureStore.set=async()=>true;activateLeague=()=>{data=datasets.get('laliga').combined;};showRefreshReport=()=>'';updateRefreshButton=()=>{};sharedCaptures.save=async(league,state)=>state;joinSources=state=>state.combined;",{fixture:before});
  h.run("scoreHistory={save:async fresh=>historySaves.push({fresh,at:data.metadata.sources.FotMob.imported_at})}",{historySaves:[]});
  await h.run('refreshData()');
  assert.equal(h.run('historySaves.length'),1);assert.equal(h.run('historySaves[0].fresh'),true);assert.equal(h.run('historySaves[0].at'),profile);

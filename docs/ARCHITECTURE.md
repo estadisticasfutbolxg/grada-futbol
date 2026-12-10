@@ -21,7 +21,7 @@ StatsBomb Open Data (JSON de partidos, alineaciones y eventos)
           líderes, filtros, perfiles y comparación
 ```
 
-El navegador usa los datos de `dist/data.js` ya cargados. SQLite se genera como artefacto y ya no tiene enlace en la interfaz. El Worker sirve las capturas y permite consultas de lectura a proveedores; el navegador conserva las actualizaciones en IndexedDB. Sites identifica al propietario y el Worker comprueba su identidad en cada actualización, sin contraseña adicional. El ID previamente vinculado se conserva en R2 privado; en ausencia de vinculación se comprueba el correo verificado del propietario. No hay escrituras públicas de visitantes. El diagrama anterior describe el archivo histórico StatsBomb; el flujo actual está en [REFRESH.md](REFRESH.md).
+El navegador usa los datos de `dist/data.js` ya cargados. SQLite se genera como artefacto y ya no tiene enlace en la interfaz. El Worker sirve las capturas y permite consultas de lectura a proveedores; las capturas completas se sincronizan en R2 privado entre dispositivos y el navegador conserva un respaldo en IndexedDB. Sites identifica al propietario y el Worker comprueba su identidad en cada actualización, sin contraseña adicional. El ID previamente vinculado se conserva en R2 privado; en ausencia de vinculación se comprueba el correo verificado del propietario. No hay escrituras públicas de visitantes. El diagrama anterior describe el archivo histórico StatsBomb; el flujo actual está en [REFRESH.md](REFRESH.md).
 
 ## Responsabilidades
 
