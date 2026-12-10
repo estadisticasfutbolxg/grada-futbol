@@ -13,7 +13,7 @@ test('failed published source can use a validated saved capture but published-on
  const {f,e}=snapshots('laliga'),h=setup();let combinations=0;
  h.context.fetch=async url=>url.includes('fotmob-')?new Response('',{status:404}):new Response(JSON.stringify(e));
  h.run("captureStore.get=async(id,key)=>key==='fotmob'?backup:null;joinSources=state=>combine(state)",{backup:f,combine:state=>{combinations++;return {metadata:{source:'isolated'},players:state.fotmob.players,teams:state.fotmob.teams};}});
- const result=await h.run("loadLeague(GradaLeagues.get('laliga'))");assert.equal(result.state.fotmob.metadata.imported_at,f.metadata.imported_at);assert.equal(result.fallbacks.join(','),'FotMob');assert.equal(combinations,1);assert.equal(h.run('datasets.size'),0,'one league does not publish half of a batch');
+ const result=await h.run("loadLeague(GradaLeagues.get('laliga'))");assert.equal(result.state.fotmob.metadata.imported_at,f.metadata.imported_at);assert.equal(result.fallbacks.join(','),'FotMob');assert.equal(combinations,2);assert.equal(h.run('datasets.size'),0,'one league does not publish half of a batch');
  const wrong=structuredClone(f);wrong.metadata.league_key='premier-league';h.run('captureStore.get=async()=>backup',{backup:wrong});await assert.rejects(h.run("loadLeague(GradaLeagues.get('laliga'))"),/No hay captura válida/);
  let savedReads=0;
  const source=require('node:fs').readFileSync(require('node:path').join(__dirname,'../dist/app.js'),'utf8');

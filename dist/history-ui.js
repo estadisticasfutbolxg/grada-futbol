@@ -95,7 +95,7 @@
   get('history-pin').onclick=()=>{if(selection&&pinned.size<5)pinned.add(selection);renderSelection();message('Entidad fijada. Elige otra para comparar. Máximo seis curvas.');};
   get('history-clear').onclick=()=>{pinned.clear();metricOptions();return series();};
   get('history-selection').onclick=event=>{const button=event.target?.closest?.('button'),remove=button?.dataset.historyRemove,focus=button?.dataset.historyFocus;if(remove){const keys=activeKeys();if(keys.length<2)return;pinned.delete(remove);if(selection===remove)selection=[...pinned][0]||keys.find(key=>key!==remove);get('history-search').value='';updateOptions();metricOptions();return series();}if(focus){if(focus!==selection){pinned.delete(focus);pinned.add(selection);selection=focus;}get('history-search').value='';updateOptions();metricOptions();render();}};
-  get('history-save-current').onclick=async()=>{if(!canSaveCurrent()){message('Espera a que termine la actualización de datos.');return;}await save(true);};
+  get('history-save-current').onclick=async()=>{if(!canSaveCurrent()){message('Espera a que termine la carga, actualización o sincronización de datos.');return;}await save(true);};
   get('history-kind').onchange=()=>{pinned.clear();colors.clear();selection='';updateOptions();metricOptions();return series();};
   get('history-search').oninput=()=>{const before=selection;updateOptions();if(before!==selection){metricOptions();series();}};
   get('history-entity').onchange=()=>{selection=get('history-entity').value;metricOptions();return series();};

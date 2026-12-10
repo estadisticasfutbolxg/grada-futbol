@@ -15,8 +15,8 @@ function loadingProgress(title,done,total,detail=''){
 function finishLoadingProgress(title,detail=''){
   $('#load-progress').setAttribute('aria-busy','false');
   $('#load-progress-title').textContent=title;$('#load-progress-detail').textContent=detail;
-  $('#load-retry').hidden=!loadIssues.size;$('#load-retry').disabled=false;
-  $('#load-progress').hidden=!loadIssues.size&&!detail;
+  $('#load-retry').hidden=!loadIssues.size&&!syncIssues.size;$('#load-retry').disabled=false;
+  $('#load-progress').hidden=!loadIssues.size&&!syncIssues.size&&!detail;
 }
 function paintLoadingProgress(){return new Promise(resolve=>{let finished=false;const finish=()=>{if(finished)return;finished=true;clearTimeout(timer);resolve();},timer=setTimeout(finish,50);if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>setTimeout(finish,0));else setTimeout(finish,0);});}
 let selectedClubs=new Set(),teamCompareChoices=[];
@@ -36,6 +36,8 @@ let scatterZoom=null,scatterViewport={x0:0,x1:100,y0:0,y1:100},scatterViewportCo
 let selectedIdeal='leagues',selectedIdealClub='';const idealCache=new WeakMap();
 const leaderMinimums={field:450,saves:180},leaderMinimumEdited=new Set();
 const captureStore=GradaRefresh.captureStore();
+const sharedCaptures=GradaSync.create(),syncIssues=new Set();
+const capturesSynced=()=>!publishedCapture&&!syncIssues.size&&datasets.size===GradaLeagues.list().length;
 let dateHistory=null;
 function dataDateHistory(){
   if(!dateHistory){let storage;try{storage=window.localStorage;}catch(_){}dateHistory=GradaDates.history(storage,GradaLeagues.list().map(l=>l.id));}
@@ -762,9 +764,10 @@ async function refreshData(){
     const id=ids[cursor++],league=GradaLeagues.get(id),state=datasets.get(id);
     try{
       const result=await GradaRefresh.refresh(state,league,{combine:next=>joinSources(next),onProgress:key=>{$('#refresh-status').textContent=league.name+' · consultando '+GradaRefresh.names[key]+'…';},fetchers:{espn:l=>fetchSource('espn',l),fotmob:l=>fetchSource('fotmob',l),understat:l=>fetchSource('understat',l)}});
+      try{const shared=await sharedCaptures.save(league,result.state);result.state={...result.state,...shared,combined:joinSources(shared)};syncIssues.delete(id);}catch(_){syncIssues.add(id);}
       datasets.set(id,result.state);
       if(result.checked.length===GradaRefresh.sources(league).length)loadIssues.delete(id);
-      const saved=await Promise.all(result.checked.map(key=>captureStore.set(id,key,result.state[key])));
+      const saved=await Promise.all(GradaRefresh.sources(league).map(key=>captureStore.set(id,key,result.state[key])));
       recordRefreshDates(id,result);
       outcomes.push({id,...result,report:GradaRefresh.report(state,result),saved:saved.every(Boolean)});
     }catch(_){const result={state,checked:[],updated:[],failed:GradaRefresh.refreshSources(league)};recordRefreshDates(id,result);outcomes.push({id,...result,report:GradaRefresh.report(state,result),saved:true});}
@@ -772,12 +775,12 @@ async function refreshData(){
   try{
     await Promise.all(Array.from({length:Math.min(2,ids.length)},worker));
     loadingProgress('Preparando rankings y scores',sourceTotal,sourceTotal,'Aplicando las capturas verificadas…');await paintLoadingProgress();
-    if(outcomes.some(o=>o.checked.length))activateLeague(scope);
+    if(outcomes.length)activateLeague(scope);
     const checked=outcomes.reduce((n,o)=>n+o.checked.length,0),total=ids.reduce((n,id)=>n+GradaRefresh.refreshSources(GradaLeagues.get(id)).length,0),failed=outcomes.flatMap(o=>o.failed.map(key=>GradaLeagues.get(o.id).name+' · '+GradaRefresh.names[key]));
     const summary=showRefreshReport(outcomes,ids);
-    if(checked)await scoreHistory?.save(true);
-    $('#refresh-status').textContent='Actualización finalizada. '+summary+'Fuentes consultadas: '+checked+'/'+total+'. '+(checked?'Datos combinados y scores recalculados. ':'')+(failed.length?'Se conservan las capturas anteriores de '+failed.join('; ')+'. ':'')+'Cada fuente mantiene su fecha. '+(outcomes.some(o=>!o.saved)?'No se pudo guardar alguna captura en este navegador.':'Las capturas válidas se guardan en este navegador.');
-  }finally{refreshing=false;updateLeagueOptions();updateRefreshButton();renderDataDates();finishLoadingProgress('Actualización finalizada',outcomes.some(o=>o.failed.length)?'Algunas fuentes no respondieron; se conservan sus capturas anteriores.':loadIssues.size?'Quedan ligas pendientes de carga.':'');}
+    if(checked&&capturesSynced())await scoreHistory?.save(true);
+    $('#refresh-status').textContent='Actualización finalizada. '+summary+'Fuentes consultadas: '+checked+'/'+total+'. '+(checked?'Datos combinados y scores recalculados. ':'')+(failed.length?'Se conservan las capturas anteriores de '+failed.join('; ')+'. ':'')+'Cada fuente mantiene su fecha. '+(syncIssues.size?'No se han sincronizado algunas competiciones; el histórico espera a la sincronización. Usa Reintentar para compartirlas con tus otros dispositivos.':'Capturas sincronizadas entre tus dispositivos.')+(outcomes.some(o=>!o.saved)?' No se pudo guardar algún respaldo local.':'');
+  }finally{refreshing=false;updateLeagueOptions();updateRefreshButton();renderDataDates();finishLoadingProgress('Actualización finalizada',syncIssues.size?loadingSummary():outcomes.some(o=>o.failed.length)?'Algunas fuentes no respondieron; se conservan sus capturas anteriores.':loadIssues.size?'Quedan ligas pendientes de carga.':'');}
 }
 const terms = [
   ['Evolución del score','Cada actualización válida añade una captura privada con los scores, sus muestras, fuentes y versión de cálculo. El cambio es una resta en la escala de 0 a 1: +0,023 significa 0,023 puntos más. Solo se compara con el registro inmediatamente anterior, con el mismo modelo, perfil y competiciones cargadas. Si falta un score o cambian esas condiciones, se indica el motivo y se corta la línea del gráfico. Un cambio también puede venir de nuevas referencias, datos corregidos o de otra composición del once. La primera captura propia usa los datos cargados de tu sesión y conserva las fechas de sus fuentes. La referencia publicada queda aparte; no se reconstruyen puntuaciones pasadas.'],
@@ -842,7 +845,7 @@ $('#analysis-y').onchange=()=>{analysisY=$('#analysis-y').value;renderDistributi
 $('#ideal-club').onchange=()=>{selectedIdealClub=$('#ideal-club').value;renderIdeal();};
 $('#nation-select').onchange=()=>{selectedNation=$('#nation-select').value;renderNations();};
 $('#nation-complete').onchange=renderNations;
-scoreHistory=GradaHistoryUI.create({currentRecord:currentHistoryRecord,isVisible:()=>view==='history',canSaveCurrent:()=>!refreshing&&!loadingCaptures,canInitialize:()=>!publishedCapture&&!refreshing&&!loadingCaptures&&datasets.size===GradaLeagues.list().length,leagueName:id=>GradaLeagues.get(id).name,document:{getElementById:id=>$('#'+id)},fetcher:(...args)=>fetch(...args),history:GradaHistory,
+scoreHistory=GradaHistoryUI.create({currentRecord:currentHistoryRecord,isVisible:()=>view==='history',canSaveCurrent:()=>!refreshing&&!loadingCaptures&&capturesSynced(),canInitialize:()=>!refreshing&&!loadingCaptures&&capturesSynced(),leagueName:id=>GradaLeagues.get(id).name,document:{getElementById:id=>$('#'+id)},fetcher:(...args)=>fetch(...args),history:GradaHistory,
   buildSnapshot:onProgress=>GradaHistoryData.build(scoreContext().inputs,{reference:scoreContext().reference,getModel:historicalModel,id:crypto.randomUUID(),onProgress}),
   onChange:()=>{if(!loaded)return;if(['overview','players','teams','rankings'].includes(view))renderTable();else if(view==='nations')renderNations();else if(view==='ideal')renderIdeal();}
 });
@@ -877,13 +880,17 @@ async function readCapture(filename,validator){
 }
 async function loadLeague(l){
   const keys=GradaRefresh.sources(l),files={espn:l.espnFile,fotmob:'fotmob-'+l.id+'-2026-27.json',understat:'understat-'+l.id+'-2026-27.json'};
+  const remotePromise=publishedCapture?Promise.resolve({ok:true,value:null}):sharedCaptures.read(l).then(value=>({ok:true,value}),()=>({ok:false,value:null}));
   const savedPromise=Promise.all(keys.map(async key=>{
     const candidates=[];
     if(!publishedCapture){try{const cached=await captureStore.get(l.id,key);if(cached)candidates.push(cached);}catch(_){}if(key==='espn')try{const legacy=JSON.parse(localStorage.getItem(cacheKey(l.id)));if(legacy)candidates.push(legacy);}catch(_){}}
     return [key,candidates];
   }));
   const captures=await Promise.allSettled(keys.map(key=>readCapture(files[key],value=>GradaRefresh.validate(value,key,l))));
-  const saved=new Map(await savedPromise),state={espn:null,fotmob:null,understat:null,combined:null},original={...state},fallbacks=[],alternatives=new Map();
+  const remote=await remotePromise;
+  const saved=new Map(await savedPromise);
+  if(!publishedCapture){if(!remote.ok)syncIssues.add(l.id);for(const key of keys)if(remote.value?.[key])saved.get(key).push(remote.value[key]);}
+  const state={espn:null,fotmob:null,understat:null,combined:null},original={...state},fallbacks=[],alternatives=new Map();
   for(let i=0;i<keys.length;i++){
     const key=keys[i],result=captures[i];
     if(result.status==='fulfilled')state[key]=original[key]=result.value;
@@ -912,6 +919,12 @@ async function loadLeague(l){
     const recovered=recover(0,{...state});if(!recovered)throw error;
     Object.assign(state,recovered);
   }
+  if(!publishedCapture){
+    try{if(!remote.ok)throw Error('Sin conexión con las capturas compartidas.');
+      const shared=await sharedCaptures.synchronize(l,state,remote.value);Object.assign(state,shared,{combined:joinSources(shared)});syncIssues.delete(l.id);
+      await Promise.all(keys.map(key=>captureStore.set(l.id,key,state[key])));
+    }catch(_){syncIssues.add(l.id);}
+  }
   return {state,fallbacks};
 }
 async function loadLeagues(ids){
@@ -933,12 +946,12 @@ async function loadLeagues(ids){
 }
 function loadingSummary(){
   const pending=[...loadIssues].filter(([,issue])=>!issue.backup).map(([id])=>GradaLeagues.get(id).name),backups=[...loadIssues].filter(([,issue])=>issue.backup).map(([id])=>GradaLeagues.get(id).name);
-  return (pending.length?'Pendientes: '+pending.join(', ')+'. ':'')+(backups.length?'Conservando capturas anteriores verificadas: '+backups.join(', ')+'. Se conservan sus fechas originales. ':'');
+  return (syncIssues.size?'Datos sin sincronizar en '+[...syncIssues].map(id=>GradaLeagues.get(id).name).join(', ')+'. Este dispositivo usa su respaldo; puede diferir de otros. Reintenta la sincronización. ':'')+(pending.length?'Pendientes: '+pending.join(', ')+'. ':'')+(backups.length?'Conservando capturas anteriores verificadas: '+backups.join(', ')+'. Se conservan sus fechas originales. ':'');
 }
 async function retryLeagueLoads(){
-  if(loadingCaptures||refreshing||!loadIssues.size)return;
+  if(loadingCaptures||refreshing||!loadIssues.size&&!syncIssues.size)return;
   const scope=currentLeague;$('#load-retry').disabled=true;
-  await loadLeagues([...loadIssues.keys()]);
+  await loadLeagues([...new Set([...loadIssues.keys(),...syncIssues])]);
   if(datasets.size)activateLeague(isLeagueGroup()||datasets.has(scope)?scope:GradaLeagues.list().find(l=>datasets.has(l.id)).id);
   const summary=loadingSummary();finishLoadingProgress(datasets.size+'/'+GradaLeagues.list().length+' competiciones disponibles',summary);
   $('#refresh-status').textContent=summary;
@@ -957,6 +970,7 @@ async function start(){
     const summary=loadingSummary();finishLoadingProgress(datasets.size+'/'+GradaLeagues.list().length+' competiciones disponibles',summary);
     if(!loaded)$('#data-status').textContent='No se han podido cargar capturas combinadas válidas. Puedes reintentar las ligas pendientes. '+summary;
     else if(summary)$('#refresh-status').textContent=summary;
+    else if(!publishedCapture)$('#refresh-status').textContent='Datos sincronizados entre tus dispositivos.';
     if(loaded&&publishedCapture)$('#refresh-status').textContent+=' Estás viendo las capturas de esta publicación. Tus datos guardados se conservan; recargar sin «datos=publicados» vuelve a usarlos.';
     if(!(await cleaned))$('#refresh-status').textContent+=' No se pudieron eliminar algunos datos guardados de ligas retiradas en este navegador.';
     if(loaded&&!publishedCapture)void scoreHistory.initialize();
