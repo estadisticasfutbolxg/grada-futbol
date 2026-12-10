@@ -1,6 +1,6 @@
 # 20261210-codex-device-sync · Capturas compartidas entre dispositivos
 
-- Estado: `review`
+- Estado: `done`
 - Responsable: Codex
 - Revisor: autocontrol
 - Rama: `fix/20261210-device-data-sync`
@@ -17,7 +17,7 @@ Separar persistencia compartida del respaldo IndexedDB. Guardar capturas complet
 - [x] Se conservan fichas enriquecidas, campos y fechas; datos y scores no se inventan.
 - [x] Solo propietario y mismo origen pueden escribir; límites y concurrencia comprobados.
 - [x] Fallos conservan respaldo local con aviso; histórico no se guarda desde datos sin sincronizar.
-- [ ] Pruebas, autocontrol, GitHub y publicación privada verificadas.
+- [x] Pruebas, autocontrol, GitHub y publicación privada verificadas.
 
 ## Evidencia y límites
 
@@ -25,6 +25,6 @@ Separar persistencia compartida del respaldo IndexedDB. Guardar capturas complet
 
 VM/DOM de la versión empaquetada: 17 competiciones/34 capturas reales, 6.537 jugadores de referencia y 7.907 entidades históricas. 17 capturas compartidas más referencia/histórico en R2 simulado, score de España coherente con Selecciones y sin variaciones con iguales datos. Pesos y fichero del modelo intactos. Sin navegador disponible ni acceso a los datos del navegador del usuario; la migración real requiere abrir el dispositivo que contiene los datos locales. Sin nuevas descargas de jugadores ni partidos ni cambios en SQLite/capturas publicadas.
 
-## Resultado pendiente
+## Resultado y relevo
 
-Código y autocontrol completados; falta registrar PR, CI, merge y despliegue privado. La migración se realiza automáticamente al abrir, sin nuevas consultas a proveedores. Las pestañas ya abiertas requieren recargar o reintentar para recibir cambios de otro dispositivo; no se promete sincronización en tiempo real.
+[PR #122](https://github.com/estadisticasfutbolxg/grada-futbol/pull/122) integrado con CI completo correcto (incluido Ruff). Merge `e7270ca0ddea807b4300304d979a717c23acbb96`. Publicación privada v64, fuente `483c5ab44e7f5dff03ef76460c0b28145c295e01`, despliegue `appgdep_6b1a800070748191ad2168edc62fcbd7` succeeded. Acceso solo propietario, sin editores ni visitantes, política revisión 3 y entorno revisión 1. Verificación HTTP de v64: HTML/bundle exactos, 34 capturas y cuatro informes intactos, 48 rutas retiradas 400/404; API de capturas e histórico 401 sin identidad. Sin lecturas/escrituras suplantando al propietario. Worker `2bf1610c3d3ac9a1759de3289a8f2938815b4eba71084d5841c2ce38b7a995f8`; bundle `1bce5def4f7d2c20241b73336aacb154f2f5cc90403a0896ea51d04f607e608b`. La migración se realiza automáticamente al abrir, sin nuevas consultas a proveedores. Las pestañas ya abiertas requieren recargar o reintentar para recibir cambios de otro dispositivo; no se promete sincronización en tiempo real.

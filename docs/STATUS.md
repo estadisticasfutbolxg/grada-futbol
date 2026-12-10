@@ -1,5 +1,13 @@
 # Estado comprobado de GRADA
 
+## Capturas compartidas entre dispositivos · publicación privada · 10 de diciembre de 2026
+
+Corregida la divergencia entre móvil y escritorio: las capturas completas ESPN/FotMob se conservan en R2 privado por competición. Al cargar se migran las actualizaciones locales y se recuperan las compartidas, preservando fichas verificadas, ceros, procedencia y muestras de cada campo. IndexedDB queda como respaldo con aviso/Reintentar si falla la sincronización. El histórico no añade puntos desde un estado sin sincronizar. La primera migración requiere abrir el dispositivo que contiene la copia local más reciente; las otras pestañas reciben el estado al cargar/reintentar, sin tiempo real. [Contrato](REFRESH.md#datos-compartidos-entre-móvil-y-escritorio).
+
+API exclusiva del propietario, mismo origen para escrituras, JSON limitado a 12 MiB, fuentes/ligas/temporada/cobertura validadas, gzip privado y escrituras condicionales con mezcla/reintento acotado ante conflictos. No admite Understat ni ligas retiradas. Ocho casos de API/dos clientes/aplicación, 58 archivos Node, ESLint, documentación y diff correctos; CI completo correcto. VM/DOM del Worker final: 17 competiciones/34 capturas reales, 6.537 jugadores de referencia y 7.907 entidades históricas; España coherente con Selecciones y cero cambios con iguales datos. Sin QA visual ni acceso a las cachés del usuario. [Evidencia](../loop/tasks/20261210-codex-device-sync.md).
+
+[PR #122](https://github.com/estadisticasfutbolxg/grada-futbol/pull/122) integrado. **v64**, fuente `483c5ab44e7f5dff03ef76460c0b28145c295e01`, despliegue `appgdep_6b1a800070748191ad2168edc62fcbd7` succeeded. Worker `2bf1610c3d3ac9a1759de3289a8f2938815b4eba71084d5841c2ce38b7a995f8`. Solo propietario, política revisión 3 y entorno revisión 1 conservados. Verificación HTTP de v64: HTML/bundle exactos, 34 capturas y cuatro informes intactos, 48 rutas retiradas 400/404; API de capturas e histórico 401 sin identidad. Sin lecturas/escrituras suplantando al propietario. Modelo, SQLite y capturas publicadas intactos; cero jugadores/partidos descargados o actualizados.
+
 ## Primera captura con datos del propietario · publicación privada · 9 de diciembre de 2026
 
 Corregido el arranque del histórico: la referencia publicada (España 0,7175104912848889) se conserva aparte y no cuenta como captura propia ni interviene en curvas, recuentos o variaciones. La primera captura propia se crea automáticamente con los datos cargados de la sesión, tras completar las 17 competiciones. Con un único punto propio no existe variación histórica. Inicialización idempotente entre pestañas; registros propios existentes preservados y actualizaciones concurrentes serializadas. [Contrato](HISTORY.md).
