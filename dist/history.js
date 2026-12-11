@@ -1,7 +1,7 @@
 (function(root){
  'use strict';
  const schema=1,modelHash='__GRADA_SCORE_MODEL_HASH__';
- const kinds={player:'Jugadores',team:'Equipos',ideal:'Onces ideales',nation:'Selecciones'};
+ const kinds={player:'Jugadores',team:'Equipos',ideal:'Onces ideales',nation:'Selecciones',league:'Ligas'};
  const finite=Number.isFinite,score=v=>v===null||finite(v)&&v>=0&&v<=1;
  const keyPattern=/^[A-Za-z0-9:@._-]{1,180}$/;
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -20,6 +20,7 @@
   if(new Set(s.sources.map(c=>c.league+':'+c.source)).size!==s.sources.length||s.leagues.some(id=>!['ESPN','FotMob'].every(source=>s.sources.some(c=>c.league===id&&c.source===source))))throw Error('Fuentes incompletas.');
   const keys=new Set();
   for(const e of s.entities){
+   if(e.kind==='league')throw Error('Las ligas se derivan de los equipos; no se guardan por separado.');
    if(!exact(e,['key','kind','name','scope','score','profile','minutes','units','members','formation','missing'])||!keyPattern.test(e.key)||!e.key.startsWith(e.kind+':')||keys.has(e.key)||!Object.hasOwn(kinds,e.kind)||!text(e.name,250)||!keyPattern.test(e.scope)||!score(e.score)||!text(e.profile,80)||e.minutes!==null&&(!finite(e.minutes)||e.minutes<0||e.minutes>1000000)||!plain(e.units)||Object.keys(e.units).length>20||Object.entries(e.units).some(([k,v])=>!keyPattern.test(k)||!score(v))||!Array.isArray(e.members)||e.members.length>11||!text(e.formation,40)||!Array.isArray(e.missing)||e.missing.length>20||e.missing.some(v=>!text(v,100)))throw Error('Score o entidad inválidos.');
    keys.add(e.key);
    for(const p of e.members)if(!exact(p,['key','name','role','score'])||!keyPattern.test(p.key)||!text(p.name,250)||!text(p.role,80)||!score(p.score))throw Error('Composición inválida.');
@@ -28,12 +29,26 @@
   }
   return s;
  }
+ function leagueEntries(snapshot,catalog){
+  return catalog.filter(l=>l.division===1&&l.kind!=='tournament'&&snapshot.leagues.includes(l.id)&&snapshot.entities.some(e=>e.kind==='team'&&e.scope===l.id)).map(l=>{
+   const teams=snapshot.entities.filter(e=>e.kind==='team'&&e.scope===l.id),keys=[...new Set(teams.flatMap(e=>Object.keys(e.units)))];
+   const valid=unit=>teams.filter(e=>finite(unit?e.units[unit]:e.score));
+   const mean=rows=>rows.length?rows.reduce((n,e)=>n+e.value,0)/rows.length:null;
+   const rows=valid(),coverage=rows.map(e=>e.key).sort().join('|');
+   return {key:'league:'+l.id,kind:'league',name:l.name,scope:l.id,score:mean(rows.map(e=>({value:e.score}))),profile:'league.club_mean.v1',minutes:null,
+    units:Object.fromEntries(keys.map(k=>[k,mean(valid(k).map(e=>({value:e.units[k]})))])),members:[],formation:'—',coverage,
+    unitCoverage:Object.fromEntries(keys.map(k=>[k,valid(k).map(e=>e.key).sort().join('|')])),
+    missing:[rows.length+'/'+l.teams+' equipos con score',...keys.map(k=>k+': '+valid(k).length+'/'+l.teams+' equipos con dato')]};
+  });
+ }
+ function withLeagues(snapshot,catalog){return snapshot?{...snapshot,entities:[...snapshot.entities,...leagueEntries(snapshot,catalog)]}:null;}
  function change(current,previous,a,b){
   if(!previous||!b)return {value:null,reason:'Primera captura'};
   if(current.modelHash!==previous.modelHash)return {value:null,reason:'Cambió el modelo'};
   if(current.season!==previous.season)return {value:null,reason:'Otra temporada'};
   if([...current.leagues].sort().join('|')!==[...previous.leagues].sort().join('|'))return {value:null,reason:'Cambió la cobertura'};
   if(a?.profile!==b.profile)return {value:null,reason:'Cambió el perfil'};
+  if(a?.kind==='league'&&a.coverage!==b.coverage)return {value:null,reason:'Cambió la cobertura de equipos'};
   if(!finite(a?.score))return {value:null,reason:'Score no disponible'};
   if(!finite(b.score))return {value:null,reason:'Score recuperado'};
   return {value:a.score-b.score,reason:'Respecto a la captura anterior'};
@@ -45,9 +60,16 @@
   return '<small class="history-delta history-'+style+'" title="'+esc(delta.reason)+'">'+sign+(sign==='='?' sin cambio visible':fmt(Math.abs(n)))+'</small>';
  }
  const palette=Object.freeze(['#236347','#2563a6','#a44173','#9a620c','#7050ac','#087e85']);
+ function chartScale(values){
+  const valid=values.filter(v=>finite(v)&&v>=0&&v<=1);if(!valid.length)return {min:0,max:1,ticks:[0,.25,.5,.75,1]};
+  const low=Math.min(...valid),high=Math.max(...valid),pad=Math.max(.005,(high-low)*.12),a=Math.max(0,low-pad),b=Math.min(1,high+pad),raw=(b-a)/4,power=10**Math.floor(Math.log10(raw)),step=[1,2,2.5,5,10].find(v=>v*power>=raw)*power;
+  const round=v=>Number(v.toFixed(12)),min=round(Math.max(0,Math.floor(a/step)*step)),max=round(Math.min(1,Math.ceil(b/step)*step)),ticks=[];
+  for(let n=min;n<=max+step/100;n+=step)ticks.push(round(Math.min(n,max)));
+  if(ticks.at(-1)!==max)ticks.push(max);return {min,max,ticks};
+ }
  function comparisonChart(series){
   const groups=series.slice(0,6),all=groups.flatMap(s=>s.points);if(!all.length)return '<p class="empty">Todavía no hay capturas para esta selección.</p>';
-  const width=860,height=300,left=55,right=25,top=22,bottom=52,times=all.map(p=>Date.parse(p.createdAt)),min=Math.min(...times),max=Math.max(...times),x=t=>left+(max===min ? .5 : (t-min)/(max-min))*(width-left-right),y=v=>top+(1-v)*(height-top-bottom);
+  const scale=chartScale(all.map(p=>p.entry?.score)),width=860,height=300,left=65,right=25,top=22,bottom=52,times=all.map(p=>Date.parse(p.createdAt)),min=Math.min(...times),max=Math.max(...times),x=t=>left+(max===min ? .5 : (t-min)/(max-min))*(width-left-right),y=v=>top+(scale.max-v)/(scale.max-scale.min)*(height-top-bottom);
   let lines='',dots='';
   groups.forEach((group,index)=>{const color=/^#[0-9a-f]{6}$/i.test(group.color||'')?group.color:palette[index],rows=[...group.points].sort((a,b)=>Date.parse(a.createdAt)-Date.parse(b.createdAt));
    rows.forEach((p,i)=>{const a=p.entry;if(!finite(a?.score))return;const px=x(Date.parse(p.createdAt)),py=y(a.score),previous=rows[i-1],d=previous&&change(p,previous,a,previous.entry);
@@ -55,10 +77,10 @@
     dots+='<circle data-history-series="'+esc(group.key)+'" fill="'+color+'" cx="'+px+'" cy="'+py+'" r="5" tabindex="0"><title>'+esc((group.name?group.name+' · ':'')+date(p.createdAt)+' · '+fmt(a.score)+(d?' · '+d.reason:''))+'</title></circle>';
    });
   });
-  const grid=[0,.25,.5,.75,1].map(v=>'<line x1="'+left+'" x2="'+(width-right)+'" y1="'+y(v)+'" y2="'+y(v)+'"/><text x="'+(left-12)+'" y="'+(y(v)+4)+'" text-anchor="end">'+v.toLocaleString('es-ES')+'</text>').join('');
-  return '<svg class="history-chart" viewBox="0 0 '+width+' '+height+'" role="img" aria-label="Evolución comparada del score de cero a uno. La tabla muestra valores y cambios."><g class="history-grid">'+grid+'</g><g class="history-line">'+lines+'</g><g class="history-points">'+dots+'</g><text x="'+left+'" y="'+(height-16)+'">'+esc(date(new Date(min).toISOString()))+'</text><text text-anchor="end" x="'+(width-right)+'" y="'+(height-16)+'">'+esc(date(new Date(max).toISOString()))+'</text></svg>';
+  const grid=scale.ticks.map(v=>'<line x1="'+left+'" x2="'+(width-right)+'" y1="'+y(v)+'" y2="'+y(v)+'"/><text x="'+(left-12)+'" y="'+(y(v)+4)+'" text-anchor="end">'+v.toLocaleString('es-ES',{maximumFractionDigits:4})+'</text>').join('');
+  return '<svg class="history-chart" data-score-min="'+scale.min+'" data-score-max="'+scale.max+'" viewBox="0 0 '+width+' '+height+'" role="img" aria-label="Evolución comparada del score. Eje ajustado de '+scale.min.toLocaleString('es-ES',{maximumFractionDigits:4})+' a '+scale.max.toLocaleString('es-ES',{maximumFractionDigits:4})+'. La tabla muestra valores y cambios."><g class="history-grid">'+grid+'</g><g class="history-line">'+lines+'</g><g class="history-points">'+dots+'</g><text x="'+left+'" y="'+(height-16)+'">'+esc(date(new Date(min).toISOString()))+'</text><text text-anchor="end" x="'+(width-right)+'" y="'+(height-16)+'">'+esc(date(new Date(max).toISOString()))+'</text></svg>';
  }
  function seriesChart(points){return comparisonChart([{key:'single',name:'',points}]);}
- const api={schema,modelHash,kinds,playerKey,teamKey,validate,change,deltaHTML,seriesChart,comparisonChart,palette,fmt,date,esc};
+ const api={schema,modelHash,kinds,playerKey,teamKey,validate,leagueEntries,withLeagues,change,deltaHTML,seriesChart,comparisonChart,chartScale,palette,fmt,date,esc};
  if(typeof module==='object'&&module.exports)module.exports=api;else root.GradaHistory=api;
 })(typeof window==='object'?window:globalThis);

@@ -10,4 +10,8 @@ test('snapshot uses the same canonical scores and team weights, preserves identi
  for(const t of reference.teams)assert.equal(s.entities.find(e=>e.key===H.teamKey(t,'all')).score,canonical.teams.get(t).score);
  assert(s.entities.some(e=>e.kind==='ideal'&&e.key.startsWith('ideal:club:laliga:')));assert(s.entities.some(e=>e.key==='ideal:leagues'));assert.equal(JSON.stringify(d),original);
  assert.equal(new Set(s.entities.map(e=>e.key)).size,s.entities.length);
+ const h=require('./helpers/app-harness.cjs').harness();h.run("datasets.set('laliga',{combined:fixture});activateLeague('laliga');",{fixture:d});
+ const live=h.run("currentHistoryRecord('league:laliga').entry"),saved=H.leagueEntries(s,require('../dist/leagues.js').list()).find(e=>e.key==='league:laliga');
+ assert.equal(live.score,saved.score);assert.deepEqual(JSON.parse(JSON.stringify(live.units)),saved.units);assert.equal(live.coverage,saved.coverage);
+
 });
