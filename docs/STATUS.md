@@ -1,5 +1,15 @@
 # Estado comprobado de GRADA
 
+## Anillo de aportaciones y cinco mejores en Evolución · publicación privada · 11 de diciembre de 2026
+
+El gráfico de aportaciones del jugador muestra un anillo con score central, nombres permanentes conectados a cada porción y desglose de peso/aporte legible en móvil. El ángulo conserva el peso y el área coloreada respecto al anillo reproduce el score exacto, incluido juego limpio. El radar descriptivo y el cálculo original no cambian. [Geometría](SCORES.md#gráfico-de-aportaciones-del-jugador).
+
+Evolución comienza con los cinco mayores scores guardados por tipo/medida. Se pueden añadir/quitar curvas, conservar cambios manuales al abrir/recargar y restablecer con Ver los 5 mejores. Equipos elige una ficha por club, preferentemente Todas, sin escoger el máximo entre ámbitos. Se conservan seis curvas y eje adaptativo. [Contrato](HISTORY.md#selección-inicial-de-los-cinco-mejores).
+
+59 archivos Node, ESLint, documentación y diff correctos; CI completo correcto. Casos de área exacta, cero, porciones pequeñas y etiquetas escapadas; clasificación/empates/ámbitos/medidas y modificaciones manuales. VM/DOM del Worker final: 17 competiciones/34 capturas reales, cinco curvas iniciales en los cinco tipos y anillos de las cuatro posiciones con etiquetas dentro del viewBox. 6.537 jugadores de referencia y cero cambios de score con iguales datos. 14 ligas actuales coherentes y 7.921 entidades en la vista. Sin QA visual disponible. [Evidencia](../loop/tasks/20261211-codex-score-chart-defaults.md).
+
+[PR #126](https://github.com/estadisticasfutbolxg/grada-futbol/pull/126) integrado. **v66**, fuente `953ff9f6fd1193724d367d4de3eb727736c02e02`, despliegue `appgdep_6b1c8851f41c819195419fedd7457462` succeeded. Worker `aa5bd39adbcf998435f9bd0043f8237895b890d18cf99d2715f4a44a5a48d13a`; bundle `1940f28644f55344c3766e3423dc0e46ce71e4368214957c5d843743d5525905`. Solo propietario, política revisión 3 y entorno revisión 1. Verificación HTTP de v66: HTML/bundle exactos con anillo etiquetado y cinco mejores; 34 capturas y cuatro informes intactos, 48 rutas retiradas 400/404; API histórica y capturas privadas 401 sin identidad. Sin suplantar al propietario. Modelo, SQLite, capturas originales e histórico persistido intactos; cero jugadores/partidos descargados o actualizados.
+
 ## Evolución de ligas y eje adaptativo · publicación privada · 11 de diciembre de 2026
 
 Evolución incorpora Tipo **Ligas**, hasta seis primeras divisiones y líneas comparables. Score de liga = media simple de los scores disponibles de sus clubes, cada club pesa igual; cada score de club conserva la ponderación por minutos vigente. Cobertura explícita y cortes si cambia el conjunto de clubes que contribuyen a la medida. Se deriva al leer los registros anteriores que contengan equipos de esa liga, sin crear puntos ni modificar objetos guardados. Estado actual y guardado usan la misma media. [Contrato](HISTORY.md#evolución-de-ligas-y-eje-adaptativo).
