@@ -1,9 +1,9 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),ui=require('../dist/history-ui.js'),H=require('../dist/history.js'),api=require('../worker/history.cjs'),{snapshot,bucket,moment}=require('./helpers/history.cjs');
-function client({baselineScore=.2,liveScore=null,customScore=null,canSave=true,extraEntities=0,entityUnits={},buildWait=null}={}){
+function client({baselineScore=.2,liveScore=null,customScore=null,canSave=true,extraEntities=0,extraTeams=false,entityUnits={},buildWait=null}={}){
  const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,{value:'',textContent:'',innerHTML:'',hidden:false,disabled:false});return nodes.get(id);};
  const env={BUCKET:bucket(),GRADA_OWNER_EMAIL:'owner@example.test'},headers={'oai-authenticated-user-id':'owner','oai-authenticated-user-email':'owner@example.test'},history={...H,modelHash:'a'.repeat(64)};let fail=false,built=0,changed=0;
- const capture=options=>{const s=snapshot(options);for(let i=1;i<=extraEntities;i++)s.entities.push({...s.entities[0],key:'player:'+(100+i),name:'Isolated comparison '+i});for(const e of s.entities)if(entityUnits[e.key])e.units=entityUnits[e.key];if(extraEntities)s.entities.push({...s.entities[0],key:'nation:ESP',kind:'nation',name:'Isolated Spain',score:null});return s;};
+ const capture=options=>{const s=snapshot(options);if(extraTeams)for(const scope of ['laliga','premier-league'])s.entities.push({...s.entities[0],key:'team:10@'+scope,kind:'team',scope,name:'Isolated club',profile:'team.minutes_weighted_mean',units:{DEF:.6,DEL:.7}});for(let i=1;i<=extraEntities;i++)s.entities.push({...s.entities[0],key:'player:'+(100+i),name:'Isolated comparison '+i});for(const e of s.entities)if(entityUnits[e.key])e.units=entityUnits[e.key];if(extraEntities)s.entities.push({...s.entities[0],key:'nation:ESP',kind:'nation',name:'Isolated Spain',score:null});return s;};
  const fetcher=async(path,options={})=>{if(fail&&options.method==='POST')return new Response(JSON.stringify({error:'Storage failure'}),{status:503});return api.handle(new Request('https://grada.test'+path,{...options,headers:{...headers,...(options.headers||{}),...(options.method==='POST'?{Origin:'https://grada.test'}:{})}}),env,{now:()=>Date.parse(moment)+300000,baseline:async()=>capture({score:baselineScore,createdAt:'2026-12-08T12:00:00.000Z'})});};
  const controller=ui.create({document:{getElementById:get},fetcher,history,isVisible:()=>true,canSaveCurrent:()=>canSave,canInitialize:()=>canSave,currentRecord:key=>liveScore===null?null:{...snapshot(),entry:{...snapshot().entities[0],key,score:liveScore}},buildSnapshot:async()=>{built++;if(built===1&&buildWait)await buildWait;return capture({score:customScore??(.4+(.1*built)),id:String(built).repeat(8)+'-1111-4111-8111-111111111111',createdAt:new Date(Date.parse(moment)+built*60000).toISOString()});},onChange:()=>changed++});
  return {get,controller,env,fail:value=>{fail=value;},built:()=>built,changed:()=>changed,history};
@@ -13,7 +13,7 @@ test('loads durable history, shows a signed change only for the matching live sc
  assert(await c.controller.save(true));assert(c.controller.delta('player:100',.5,snapshot().leagues).includes('Primera captura'));assert(await c.controller.save(true));assert(c.controller.delta('player:100',.6,snapshot().leagues).includes('+0,100'));
  assert.equal(c.controller.delta('player:100',.9,snapshot().leagues),'','do not show stale changes next to another score');assert.equal(c.controller.delta('player:100',.5,['laliga']),'');
  assert.equal(c.controller.delta('player:100',.5,snapshot().leagues,null,'POR'),'');
- await c.controller.open();assert(c.get('history-chart').innerHTML.includes('<circle'));assert(c.get('history-table').innerHTML.includes('Ver datos'));assert(c.get('history-series-note').textContent.includes('Escala fija'));
+ await c.controller.open();assert(c.get('history-chart').innerHTML.includes('<circle'));assert(c.get('history-table').innerHTML.includes('Ver datos'));assert(c.get('history-series-note').textContent.includes('Eje vertical ajustado'));
 });
 test('a storage failure preserves immutable pending captures and retries them before the next update',async()=>{
  const c=client();await c.controller.load();c.fail(true);assert.equal(await c.controller.save(true),false);const first=JSON.stringify(c.controller.pending[0]);assert.equal(c.get('history-retry').hidden,false);
@@ -70,4 +70,10 @@ test('a normal refresh waits for initialization and still records its own update
  let release;const gate=new Promise(resolve=>{release=resolve;}),c=client({buildWait:gate});const initial=c.controller.initialize();
  for(let i=0;!c.built()&&i<200;i++)await new Promise(resolve=>setTimeout(resolve,2));assert.equal(c.built(),1);
  const refreshed=c.controller.save(true);release();assert(await initial);assert(await refreshed);assert.equal(c.built(),2);assert.equal(c.env.BUCKET.objects.size,3);
+});
+
+test('leagues can be selected and compared and are not copied back into persisted snapshots',async()=>{
+ const c=client({extraTeams:true});await c.controller.save(true);c.get('history-kind').value='league';await c.get('history-kind').onchange();assert(c.get('history-entity').innerHTML.includes('league:laliga'));assert(c.get('history-series-note').textContent.includes('cada club pesa igual'));
+ c.get('history-entity').value='league:laliga';await c.get('history-entity').onchange();c.get('history-pin').onclick();c.get('history-entity').value='league:premier-league';await c.get('history-entity').onchange();assert(c.get('history-chart').innerHTML.includes('league:laliga'));assert(c.get('history-chart').innerHTML.includes('league:premier-league'));
+ c.get('history-metric').value='DEF';c.get('history-metric').onchange();assert(c.get('history-chart').innerHTML.includes('0,600'));assert(await c.controller.save(true));assert.equal(c.controller.pending.length,0);assert(c.get('history-series-note').textContent.includes('Eje vertical ajustado'));
 });

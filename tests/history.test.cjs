@@ -37,5 +37,5 @@ test('comparison chart aligns dates, preserves distinct colors and breaks each e
  const t1='2026-12-09T12:00:00.000Z',t2='2026-12-10T12:00:00.000Z';
  const html=H.comparisonChart([{key:'player:1',name:'One <unsafe>',color:'#236347',points:[point(t1,0),point(t2,.5)]},{key:'player:2',name:'Two',color:'#2563a6',points:[point(t1,.8),point(t2,null)]}]);
  assert(html.includes('One &lt;unsafe&gt;'));assert(!html.includes('<unsafe>'));assert.equal((html.match(/<circle /g)||[]).length,3);assert.equal((html.match(/<line data-history-series=/g)||[]).length,1);assert(html.includes('stroke="#236347"'));assert(html.includes('fill="#2563a6"'));
- assert.equal((html.match(/cx="55"/g)||[]).length,2,'same timestamps must have the same x coordinate');
+ assert.equal((html.match(/cx="65"/g)||[]).length,2,'same timestamps must have the same x coordinate');
 });

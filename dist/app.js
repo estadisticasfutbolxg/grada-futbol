@@ -256,6 +256,10 @@ function currentHistoryRecord(key){
   }else if(key.startsWith('team:')){
     const scope=key.split('@')[1],model=historyScopeModel(scope),p=model?.data.teams.find(p=>GradaHistory.teamKey(p,scope)===key);
     if(p)entry={key,kind:'team',name:p.name,score:model.teams.get(p)?.score??null,profile:'team.minutes_weighted_mean',units:Object.fromEntries([...model.units].map(([id,s])=>[id,s.teams.get(String(p.id))?.area??null]))};
+  }else if(key.startsWith('league:')){
+    const scope=key.slice(7),model=historyScopeModel(scope);
+    if(model){const entities=model.data.teams.map(t=>{const teamKey=GradaHistory.teamKey(t,scope),record=teamKey&&currentHistoryRecord(teamKey);return record?.entry?{...record.entry,scope}:null;}).filter(Boolean);
+      entry=GradaHistory.leagueEntries({leagues:[scope],entities},GradaLeagues.list())[0]||null;}
   }else if(key.startsWith('nation:')||key.startsWith('ideal:')){
     const model=historyScopeModel('leagues');let group,method;
     if(key.startsWith('nation:')){if(!nationCache.has(model))nationCache.set(model,GradaNations.build(model));const nations=nationCache.get(model);group=nations.countries.find(c=>'nation:'+c.code===key);method=nations.method;}

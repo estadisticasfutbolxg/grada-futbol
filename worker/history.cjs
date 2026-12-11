@@ -63,14 +63,14 @@ async function handle(request,env,{now=Date.now,baseline=null}={}){
   if(baseline&&!await env.BUCKET.get(prefix+baselineId+'.json.gz')){const initial=H.validate(await baseline());await write(env.BUCKET,baselineId,initial,now);}
   if(url.pathname==='/api/history/latest'){
    if(url.search)return json({error:'Consulta no permitida.'},400);
-   const page=await list(env.BUCKET),referenceOnly=!page.items.length,current=page.items[0]?await read(env.BUCKET,page.items[0].id):await read(env.BUCKET,baselineId),previous=page.items[1]?await read(env.BUCKET,page.items[1].id):null,changes={};
-   if(current){const older=new Map((previous?.entities||[]).map(e=>[e.key,e]));for(const e of current.entities){const old=older.get(e.key);changes[e.key]={...H.change(current,previous,e,old),units:Object.fromEntries(Object.entries(e.units).map(([key,score])=>[key,H.change(current,previous,{...e,score},old?{...old,score:old.units[key]??null}:null)]))};}}
+   const page=await list(env.BUCKET),referenceOnly=!page.items.length,current=H.withLeagues(page.items[0]?await read(env.BUCKET,page.items[0].id):await read(env.BUCKET,baselineId),leagues.list()),previous=H.withLeagues(page.items[1]?await read(env.BUCKET,page.items[1].id):null,leagues.list()),changes={};
+   if(current){const older=new Map((previous?.entities||[]).map(e=>[e.key,e]));for(const e of current.entities){const old=older.get(e.key);changes[e.key]={...H.change(current,previous,e,old),units:Object.fromEntries(Object.entries(e.units).map(([key,score])=>[key,H.change(current,previous,{...e,score,...(e.kind==='league'?{coverage:e.unitCoverage[key]}:{})},old?{...old,score:old.units[key]??null,...(old.kind==='league'?{coverage:old.unitCoverage[key]}:{})}:null)]))};}}
    return json({current,changes,referenceOnly,totalAtLeast:page.items.length,more:!!page.cursor});
   }
   if(url.pathname==='/api/history')return json(await list(env.BUCKET,cursor));
   const page=await list(env.BUCKET,cursor),points=[],wanted=new Set(keys);
   // Read each snapshot once even when comparing six entities.
-  for(const item of page.items){const s=await read(env.BUCKET,item.id);if(!s)continue;
+  for(const item of page.items){const s=H.withLeagues(await read(env.BUCKET,item.id),leagues.list());if(!s)continue;
    const entries=Object.fromEntries(keys.map(k=>[k,null]));for(const e of s.entities)if(wanted.has(e.key))entries[e.key]=e;
    points.push({createdAt:s.createdAt,modelHash:s.modelHash,season:s.season,leagues:s.leagues,sources:s.sources,...(multiple?{entries}:{entry:entries[keys[0]]})});
   }
