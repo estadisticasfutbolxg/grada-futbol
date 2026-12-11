@@ -1,8 +1,21 @@
 (function(root){
  'use strict';
+ function topEntries(entries,kind,metric='score'){
+  let rows=[...entries].filter(e=>e.kind===kind);
+  if(kind==='team'){
+   rows.sort((a,b)=>(a.scope==='all'?-1:0)-(b.scope==='all'?-1:0)||a.scope.localeCompare(b.scope)||a.key.localeCompare(b.key));
+   const seen=new Set();rows=rows.filter(e=>{const key=e.key.split('@')[0];if(seen.has(key))return false;seen.add(key);return true;});
+  }
+  const value=e=>metric==='score'?e.score:e.units?.[metric];
+  return rows.filter(e=>Number.isFinite(value(e))).sort((a,b)=>value(b)-value(a)||a.name.localeCompare(b.name,'es')||a.key.localeCompare(b.key)).slice(0,5);
+ }
  function create({document,fetcher,history:H,buildSnapshot,onChange=()=>{},leagueName=id=>id,currentRecord=()=>null,isVisible=()=>false,canSaveCurrent=()=>true,canInitialize=()=>true}){
-  const get=id=>document.getElementById(id),pinned=new Set(),colors=new Map(),initialPending=new Set();let initializing=null,saving=null,referenceOnly=false;let loadedKeys=[];let latest=null,changes={},catalog=new Map(),pending=[],points=[],cursor=null,selection='',generation=0,working=false,loading=null;
+  const get=id=>document.getElementById(id),pinned=new Set(),colors=new Map(),initialPending=new Set();let initializing=null,saving=null,referenceOnly=false,automatic=true;let loadedKeys=[];let latest=null,changes={},catalog=new Map(),pending=[],points=[],cursor=null,selection='',generation=0,working=false,loading=null;
   const message=text=>{get('history-message').textContent=text;};
+  function defaults(){
+   const rows=topEntries(catalog.values(),get('history-kind').value||'player',get('history-metric').value||'score');
+   pinned.clear();colors.clear();selection=rows[0]?.key||'';for(const e of rows.slice(1))pinned.add(e.key);get('history-search').value='';automatic=true;
+  }
   async function request(url,options={}){const r=await fetcher(url,{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(120000),...options});if(!r.ok){let text;try{text=(await r.json()).error;}catch(_){}throw Error(text||'Histórico no disponible.');}return r.json();}
   function updateOptions(){
    const fold=v=>String(v).normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('es'),kind=get('history-kind').value||'player',query=fold((get('history-search').value||'').trim()),previous=selection;
@@ -21,7 +34,7 @@
   function pointFor(p,key){return {...p,entry:p.entries?p.entries[key]??null:loadedKeys[0]===key?p.entry:null};}
   async function load(){
    if(loading)return loading;
-   loading=(async()=>{try{const result=await request('/api/history/latest');latest=result.current;referenceOnly=result.referenceOnly===true;changes=result.changes||{};catalog=new Map((latest?.entities||[]).map(e=>[e.key,e]));for(const key of pinned)if(!catalog.has(key))pinned.delete(key);updateOptions();message(referenceOnly?'La referencia publicada no es una captura de tu sesión. Se preparará la primera con todos tus datos cargados.':latest?'Último registro: '+H.date(latest.createdAt)+' · '+latest.entities.length+' entidades.':'El histórico comienza con la primera captura guardada.');onChange();return true;}catch(error){message(error.message);return false;}finally{loading=null;}})();return loading;
+   loading=(async()=>{try{const result=await request('/api/history/latest');latest=result.current;referenceOnly=result.referenceOnly===true;changes=result.changes||{};catalog=new Map((latest?.entities||[]).map(e=>[e.key,e]));for(const key of pinned)if(!catalog.has(key))pinned.delete(key);if(automatic)defaults();updateOptions();message(referenceOnly?'La referencia publicada no es una captura de tu sesión. Se preparará la primera con todos tus datos cargados.':latest?'Último registro: '+H.date(latest.createdAt)+' · '+latest.entities.length+' entidades.':'El histórico comienza con la primera captura guardada.');onChange();return true;}catch(error){message(error.message);return false;}finally{loading=null;}})();return loading;
   }
   async function save(newCapture=false,initial=false){
    if(saving){const result=await saving;if(!newCapture)return result;return save(newCapture,initial);}
@@ -94,15 +107,16 @@
    get('history-metric').innerHTML='<option value="score">Score general</option>'+units.map(k=>'<option value="'+H.esc(k)+'">'+H.esc(({POR:'Portería',DEF:'Defensa',MED:'Centro del campo',DEL:'Delantera',MED_ATT:'Mediocampo ofensivo',MED_DEF:'Mediocampo defensivo',ATTACK:'Ataque'}[k])||k)+'</option>').join('');get('history-metric').value=selected==='score'||units.includes(selected)?selected:'score';
   }
   async function open(){if(!latest&&!await load())return;if(referenceOnly&&!working)await initialize();updateOptions();metricOptions();await series();}
-  get('history-pin').onclick=()=>{if(selection&&pinned.size<5)pinned.add(selection);renderSelection();message('Entidad fijada. Elige otra para comparar. Máximo seis curvas.');};
-  get('history-clear').onclick=()=>{pinned.clear();metricOptions();return series();};
-  get('history-selection').onclick=event=>{const button=event.target?.closest?.('button'),remove=button?.dataset.historyRemove,focus=button?.dataset.historyFocus;if(remove){const keys=activeKeys();if(keys.length<2)return;pinned.delete(remove);if(selection===remove)selection=[...pinned][0]||keys.find(key=>key!==remove);get('history-search').value='';updateOptions();metricOptions();return series();}if(focus){if(focus!==selection){pinned.delete(focus);pinned.add(selection);selection=focus;}get('history-search').value='';updateOptions();metricOptions();render();}};
+  get('history-pin').onclick=()=>{automatic=false;if(selection&&pinned.size<5)pinned.add(selection);renderSelection();message('Entidad fijada. Elige otra para comparar. Máximo seis curvas.');};
+  get('history-clear').onclick=()=>{automatic=false;pinned.clear();metricOptions();return series();};
+  get('history-defaults').onclick=()=>{defaults();updateOptions();metricOptions();return series();};
+  get('history-selection').onclick=event=>{const button=event.target?.closest?.('button'),remove=button?.dataset.historyRemove,focus=button?.dataset.historyFocus;if(remove){automatic=false;const keys=activeKeys();if(keys.length<2)return;pinned.delete(remove);if(selection===remove)selection=[...pinned][0]||keys.find(key=>key!==remove);get('history-search').value='';updateOptions();metricOptions();return series();}if(focus){automatic=false;if(focus!==selection){pinned.delete(focus);pinned.add(selection);selection=focus;}get('history-search').value='';updateOptions();metricOptions();render();}};
   get('history-save-current').onclick=async()=>{if(!canSaveCurrent()){message('Espera a que termine la carga, actualización o sincronización de datos.');return;}await save(true);};
-  get('history-kind').onchange=()=>{pinned.clear();colors.clear();selection='';updateOptions();metricOptions();return series();};
-  get('history-search').oninput=()=>{const before=selection;updateOptions();if(before!==selection){metricOptions();series();}};
-  get('history-entity').onchange=()=>{selection=get('history-entity').value;metricOptions();return series();};
-  get('history-metric').onchange=render;get('history-more').onclick=()=>series(true);get('history-retry').onclick=()=>save();get('history-reload').onclick=async()=>{await load();await open();};
+  get('history-kind').onchange=()=>{get('history-metric').value='score';defaults();updateOptions();metricOptions();return series();};
+  get('history-search').oninput=()=>{automatic=false;const before=selection;updateOptions();if(before!==selection){metricOptions();series();}};
+  get('history-entity').onchange=()=>{automatic=false;selection=get('history-entity').value;metricOptions();return series();};
+  get('history-metric').onchange=()=>{defaults();updateOptions();metricOptions();return series();};get('history-more').onclick=()=>series(true);get('history-retry').onclick=()=>save();get('history-reload').onclick=async()=>{await load();await open();};
   return {load,initialize,save,open,delta,get pending(){return pending;}};
  }
- const api={create};if(typeof module==='object'&&module.exports)module.exports=api;else root.GradaHistoryUI=api;
+ const api={create,topEntries};if(typeof module==='object'&&module.exports)module.exports=api;else root.GradaHistoryUI=api;
 })(typeof window==='object'?window:globalThis);

@@ -24,3 +24,11 @@ test('provenance explains newer goal selection and original same-source componen
  const sectors=radar.scoreSectors(p);assert.equal(sectors.length,4);assert(Math.abs(sectors.reduce((s,a)=>s+a.weight,0)-1)<1e-12);assert(Math.abs(sectors.reduce((s,a)=>s+a.contribution,0)-p.score)<1e-12);assert.notEqual(sectors[0].weight,sectors[3].weight);
  assert.deepEqual(radar.scoreSectors({...p,score:null}),[]);assert.deepEqual(radar.scoreSectors({...p,kind:'team'}),[]);
  });
+
+test('contribution ring labels each slice, keeps exact coloured annular areas and escapes labels',()=>{
+ const axes=[{key:'tackles',label:'Entradas',percentile:20,value:1},{key:'recoveries',label:'Recuperaciones <unsafe>',percentile:50,value:2},{key:'interceptions',label:'Intercepciones',percentile:80,value:3}],p={kind:'player',axes,displayAxes:axes,score:.2,profileLabel:'Isolated profile',attack:{usedWeight:.2,entries:[{key:'goals',weight:.199,percentile:50},{key:'assists',weight:.001,percentile:0}]},fairPlay:{factor:.8},referenceRule:'Isolated reference'};
+ const sectors=radar.scoreSectors(p);p.score=sectors.reduce((n,s)=>n+s.contribution,0);const html=root.GradaComponents.radar({pos:'DEF'},[],{source:'Test',imported_at:'2026-11-10T12:00:00Z'},p);
+ assert(html.includes('score-ring-center'));assert(html.includes('score-breakdown'));assert(!html.includes('<unsafe>'));assert(html.includes('&lt;unsafe&gt;'));const graphic=html.slice(html.indexOf('<div class="score-weighted">'),html.indexOf('<details><summary>Radar descriptivo'));assert(!/NaN|Infinity|style=/.test(graphic));
+ for(const sector of sectors){const group=new RegExp('<g class="score-sector" data-score-key="'+sector.key+'"[\\s\\S]*?<\\/g>').exec(html)?.[0];assert(group,sector.key);assert(group.includes('score-sector-name'));assert(group.includes('<tspan'));assert(group.includes('<title>'));const radius=/data-score-radius="([^"]+)"/.exec(group)?.[1];const contribution=radius?sector.weight*(Number(radius)**2-43**2)/(100**2-43**2):0;assert(Math.abs(contribution-sector.contribution)<1e-12);}
+ assert.equal((html.match(/<g class="score-sector"/g)||[]).length,sectors.length);
+});

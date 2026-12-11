@@ -60,17 +60,26 @@
   function scoreGraphic(profile){
     const sectors=root.GradaRadar.scoreSectors(profile);
     if(!sectors.length)return '';
-    const palette=['#236347','#688332','#a66633','#476da3','#906389','#4d8586','#8b6c43','#687594','#9c6357','#637c57'];
+    const palette=['#246349','#477e83','#8a713d','#526f95','#855e76','#5a7c51','#a06246','#627887','#72713d','#675d87'];
+    const cx=210,cy=200,outer=100,inner=43,point=(r,a)=>[cx+r*Math.cos(a),cy+r*Math.sin(a)];
+    const short=label=>label.replace('Tiros a puerta','A puerta').replace('Regates logrados','Regates').replace('Recuperaciones','Recup.').replace('Intercepciones','Intercep.').replace('Pases precisos','Pases').replace('Eficacia vs xGOT','Efic. xGOT');
+    const wrap=label=>{const rows=[''];for(const word of short(label).split(' ')){const last=rows.length-1;if(rows[last]&&(rows[last]+' '+word).length>12)rows.push(word);else rows[last]+=(rows[last]?' ':'')+word;}return rows;};
     let angle=-Math.PI/2;
-    const point=(r,a)=>[160+r*Math.cos(a),150+r*Math.sin(a)];
-    const paths=sectors.map((s,i)=>{
-      const start=angle,end=angle+2*Math.PI*s.weight;angle=end;
-      const path=r=>{const p=point(r,start),q=point(r,end);return 'M160,150 L'+p.join(',')+' A'+r+','+r+' 0 '+(s.weight>0.5?1:0)+' 1 '+q.join(',')+' Z';};
-      const text=(i+1)+'. '+s.label+' · peso '+format(s.weight*100)+' % · aporte '+format(s.contribution)+' al score'+(s.joint?' · reparto de interacciones con ejes vecinos':'');
-      const label=point(125,(start+end)/2),r=105*Math.sqrt(s.performance);
-      return '<g tabindex="0" role="img" aria-label="'+esc(text)+'"><title>'+esc(text)+'</title><path d="'+path(105)+'" fill="'+palette[i%palette.length]+'" opacity=".12" stroke="white"/>'+(r>0?'<path d="'+path(r)+'" fill="'+palette[i%palette.length]+'" stroke="white"/>':'')+'<text x="'+label[0]+'" y="'+label[1]+'" text-anchor="middle" class="radar-label">'+(i+1)+'</text></g>';
+    const pieces=sectors.map((sector,i)=>{const start=angle;angle+=2*Math.PI*sector.weight;const mid=(start+angle)/2;return {...sector,color:palette[i%palette.length],start,end:angle,mid,side:Math.cos(mid)>=0?1:-1,rows:wrap(sector.label),y:point(126,mid)[1]};});
+    for(const side of [-1,1]){
+      const labels=pieces.filter(p=>p.side===side).sort((a,b)=>a.y-b.y);
+      labels.forEach((p,i)=>{p.y=Math.max(26,p.y,i?labels[i-1].y+Math.max(32,(labels[i-1].rows.length+p.rows.length)*7+8):26);});
+      for(let i=labels.length-1;i>=0;i--)labels[i].y=Math.min(labels[i].y,i===labels.length-1?374:labels[i+1].y-Math.max(32,(labels[i+1].rows.length+labels[i].rows.length)*7+8));
+    }
+    function path(p,r){const a=point(r,p.start),b=point(r,p.end),c=point(inner,p.end),d=point(inner,p.start),large=p.weight>.5?1:0;return 'M'+a.join(',')+' A'+r+','+r+' 0 '+large+' 1 '+b.join(',')+' L'+c.join(',')+' A'+inner+','+inner+' 0 '+large+' 0 '+d.join(',')+' Z';}
+    const paths=pieces.map(p=>{
+      const r=Math.sqrt(inner*inner+(outer*outer-inner*inner)*p.performance),text=p.label+' · peso '+format(p.weight*100)+' % · aporte '+new Intl.NumberFormat('es-ES',{maximumFractionDigits:4}).format(p.contribution)+(p.joint?' · incluye interacción con ejes vecinos':''),a=point(outer+4,p.mid),b=point(outer+13,p.mid),x=cx+p.side*122;
+      const label=p.rows.map((row,i)=>'<tspan x="'+x+'" dy="'+(i?14:0)+'">'+esc(row)+'</tspan>').join('');
+      return '<g class="score-sector" data-score-key="'+esc(p.key)+'" data-weight="'+p.weight+'" data-contribution="'+p.contribution+'" tabindex="0" role="img" aria-label="'+esc(text)+'"><title>'+esc(text)+'</title><path class="score-sector-track" d="'+path(p,outer)+'" fill="'+p.color+'"/>'+(p.performance>0?'<path class="score-sector-fill" data-score-radius="'+r+'" d="'+path(p,r)+'" fill="'+p.color+'"/>':'')+'<path class="score-callout" d="M'+a.join(',')+' L'+b.join(',')+' L'+(x-p.side*5)+','+p.y+'"/><text class="score-sector-name" x="'+x+'" y="'+(p.y-(p.rows.length-1)*7+4)+'" text-anchor="'+(p.side===1?'start':'end')+'">'+label+'</text></g>';
     }).join('');
-    return '<div class="score-weighted"><svg viewBox="0 0 320 300" role="img" aria-label="Score ponderado: el área coloreada respecto al círculo completo equivale al score"><circle cx="160" cy="150" r="105" fill="none" stroke="#b7c4b8"/>'+paths+'</svg><p class="sub">Ancho del sector = importancia de la medida. El color muestra cuánto aporta al score, tras el ajuste por juego limpio. La suma de las áreas coloreadas da el score. Los ejes no ofensivos comparten parte de su aporte con los vecinos.</p><ol>'+sectors.map((s,i)=>'<li><span style="color:'+palette[i%palette.length]+'">'+esc(s.label)+'</span> · peso '+format(s.weight*100)+' % · aporte '+new Intl.NumberFormat('es-ES',{maximumFractionDigits:4}).format(s.contribution)+'</li>').join('')+'</ol></div>';
+    const rings=[.25,.5,.75,1].map(v=>'<circle cx="'+cx+'" cy="'+cy+'" r="'+Math.sqrt(inner*inner+(outer*outer-inner*inner)*v)+'"/>').join('');
+    const cards=pieces.map(p=>'<li><svg class="score-swatch" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="5" fill="'+p.color+'"/></svg><div><b>'+esc(p.label)+'</b><span>Peso '+format(p.weight*100)+' % · aporta '+new Intl.NumberFormat('es-ES',{maximumFractionDigits:4}).format(p.contribution)+'</span></div></li>').join('');
+    return '<div class="score-weighted"><div class="score-graphic-heading"><span>ASÍ SE FORMA SU SCORE</span><p>Cada porción es una medida de su perfil.</p></div><svg class="score-ring" viewBox="0 0 420 400" role="img" aria-label="Aportaciones al score. El ancho indica el peso; el área coloreada respecto al anillo completo equivale al score."><g class="score-ring-grid">'+rings+'</g>'+paths+'<circle class="score-ring-center" cx="'+cx+'" cy="'+cy+'" r="'+(inner-2)+'"/><text class="score-ring-value" x="'+cx+'" y="'+(cy-1)+'" text-anchor="middle">'+new Intl.NumberFormat('es-ES',{minimumFractionDigits:3,maximumFractionDigits:3}).format(profile.score)+'</text><text class="score-ring-caption" x="'+cx+'" y="'+(cy+17)+'" text-anchor="middle">SCORE</text></svg><p class="score-graphic-note">Porción más ancha: mayor peso. Más área coloreada: mayor aportación. Incluye el ajuste por juego limpio. Los ejes no ofensivos comparten parte de su aporte con los vecinos.</p><ul class="score-breakdown">'+cards+'</ul></div>';
   }
   function radar(record,players,metadata,cachedProfile) {
     const profile = cachedProfile || root.GradaRadar.profile(record,players);
