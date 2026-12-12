@@ -25,6 +25,7 @@ function harness(){
   closest(){return new Element();}
   focus(){context.document.activeElement=this;}
   setAttribute(){}
+  insertAdjacentHTML(position,html){this.adjacentHTML={position,html};}
   scrollIntoView(){this.scrolled=true;}
  }
  const node=selector=>{if(!nodes.has(selector))nodes.set(selector,new Element());return nodes.get(selector);};

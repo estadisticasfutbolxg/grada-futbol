@@ -575,16 +575,30 @@ function teamPlayers(summary){
   const list=[...summary.players].sort((a,b)=>alphabet.compare(a.name,b.name));
   return '<section class="squad-area"><h2>Jugadores que forman este score</h2><p>El score del equipo es su media, dando más peso a quien juega más minutos. Los pendientes no cuentan.</p><div class="tablewrap"><table><thead><tr><th>Score</th><th>Jugador</th><th>Minutos</th><th>Peso</th></tr></thead><tbody>'+list.map(p=>'<tr><td>'+(Number.isFinite(p.area)?scoreFormat.format(p.area):'—')+'</td><td><button class="namebtn" data-squad-player="'+esc(p.id)+'">'+esc(p.name)+'</button>'+(p.included?'':'<small class="weight-detail">No cuenta · '+(p.area===null?'score pendiente':'sin minutos válidos')+'</small>')+'</td><td>'+seasonValue(p.minutes)+'</td><td>'+(p.included?seasonValue(p.weight*100)+' %':'—')+'</td></tr>').join('')+'</tbody></table></div></section>';
 }
+function nationRankBadge(rank){
+  return rank===undefined?'':'<span class="nation-rank" aria-label="Puesto '+rank+'">#'+rank+'</span>';
+}
 function renderNations(){
   if(!loaded||!scoreModel){$('#nation-ranking').innerHTML='<p class="empty">Cargando países verificados…</p>';$('#nation-lineup').innerHTML='';return;}
   if(!nationCache.has(scoreModel))nationCache.set(scoreModel,GradaNations.build(scoreModel));
   const model=nationCache.get(scoreModel);
+  const ranks=new Map(model.countries.filter(country=>Number.isFinite(country.score)).map((country,index)=>[country.code,index+1]));
   if(!model.countries.some(c=>c.code===selectedNation))selectedNation=model.countries.find(c=>c.complete)?.code||model.countries[0]?.code||'';
+  const country=model.countries.find(c=>c.code===selectedNation);
   $('#nation-select').innerHTML=GradaNations.options(model,selectedNation);$('#nation-select').value=selectedNation;$('#nation-select').disabled=!model.countries.length;
   $('#nation-ranking').innerHTML=GradaNations.ranking(model,{onlyComplete:$('#nation-complete').checked!==false,selected:selectedNation,deltaFor:(id,value)=>lineupDelta('nation',id,value)});
-  $('#nation-lineup').innerHTML=GradaNations.lineup(model.countries.find(c=>c.code===selectedNation),model,{scoreDelta:lineupDelta('nation',selectedNation,model.countries.find(c=>c.code===selectedNation)?.score)});
+  $('#nation-lineup').innerHTML=GradaNations.lineup(country,model,{scoreDelta:lineupDelta('nation',selectedNation,country?.score)});
+  $('#nation-lineup .national-heading h2')?.insertAdjacentHTML('afterbegin',nationRankBadge(ranks.get(selectedNation)));
   const c=model.coverage;$('#nation-coverage').textContent='Candidatos: todas las ligas · '+c.availableLeagues+'/'+c.expectedLeagues+' disponibles · '+c.known+'/'+c.records+' fichas con país · '+c.complete+' onces completos. Siete sistemas con contención y creación. Media simple: cada titular pesa igual. Mismo score individual y mínimo '+GradaRadar.minimumScoreMinutes+' min. '+(c.duplicateRecords?c.duplicateRecords+' fichas repetidas por ID: se usa la de más minutos, sin sumar ligas. ':'')+(c.conflicts?c.conflicts+' identidades con países en conflicto, excluidas.':'');
-  $$('[data-nation]').forEach(b=>b.onclick=()=>{selectedNation=b.dataset.nation;renderNations();$('#nation-select').focus();$('#nation-lineup').scrollIntoView({behavior:'smooth',block:'start'});});
+  $$('[data-nation]').forEach(button=>{
+    button.insertAdjacentHTML('beforebegin',nationRankBadge(ranks.get(button.dataset.nation)));
+    button.onclick=()=>{
+      selectedNation=button.dataset.nation;
+      renderNations();
+      $('#nation-select').focus();
+      $('#nation-lineup').scrollIntoView({behavior:'smooth',block:'start'});
+    };
+  });
   $$('[data-national-player]').forEach(b=>b.onclick=()=>detail(b.dataset.nationalPlayer,false));
 }
 function renderIdeal(){

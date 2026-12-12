@@ -563,3 +563,5 @@ footer{margin-top:36px;border-color:#d5e1d8;color:var(--muted);font-size:12px}
 }
 
 .history-grid text{font-size:12px}.history-end-label.history-series-muted{opacity:.7}
+
+.nation-rank{display:inline-block;margin-inline-end:.4rem;padding:.12rem .35rem;border-radius:.35rem;background:#e6efe7;color:#23523a;font-size:.875rem;font-weight:700;font-variant-numeric:tabular-nums;vertical-align:middle}
