@@ -39,3 +39,17 @@ test('comparison chart aligns dates, preserves distinct colors and breaks each e
  assert(html.includes('One &lt;unsafe&gt;'));assert(!html.includes('<unsafe>'));assert.equal((html.match(/<circle /g)||[]).length,3);assert.equal((html.match(/<line data-history-series=/g)||[]).length,1);assert(html.includes('stroke="#236347"'));assert(html.includes('fill="#2563a6"'));
  assert.equal((html.match(/cx="65"/g)||[]).length,2,'same timestamps must have the same x coordinate');
 });
+
+test('mobile plots fit the requested width and separate names without moving coincident scores',()=>{
+ const groups=Array.from({length:6},(_,i)=>({key:'player:'+i,name:'A full <unsafe> name '+i,color:H.palette[i],points:[{...snapshot(),entry:{...snapshot().entities[0],score:.7}}]}));
+ for(const width of [260,320,390,430]){
+  const html=H.comparisonChart(groups,{width});assert(html.includes('viewBox="0 0 '+width+' 420"'));assert(html.includes('data-layout="compact"'));assert(!html.includes('<unsafe>'));
+  const ys=[...html.matchAll(/class="history-end-name" x="([^"]+)" y="([^"]+)"/g)].map(m=>({x:Number(m[1]),y:Number(m[2])}));assert.equal(ys.length,6);assert(ys.every(v=>v.x>0&&v.x<width&&v.y>0&&v.y<420));assert(ys.every((v,i)=>!i||v.y-ys[i-1].y>=39));
+  const points=[...html.matchAll(/class="history-dot[^"]*"[^>]* cy="([^"]+)"/g)].map(m=>Number(m[1]));assert.equal(new Set(points).size,1,'labels separate while identical values stay at identical coordinates');
+  assert.equal((html.match(/<circle /g)||[]).length,6);assert.equal(new Set(H.palette.map(c=>H.seriesPattern(c))).size,6);assert(!/NaN|Infinity/.test(html));
+ }
+});
+test('touch focus identifies dates and keeps missing samples as gaps, with earlier endpoint data labelled explicitly',()=>{
+ const a={...snapshot(),entry:snapshot().entities[0]},b={...snapshot({createdAt:'2026-12-10T12:00:00.000Z'}),entry:null},groups=[{key:'a',name:'One',points:[a,b]},{key:'b',name:'Two',points:[{...a,entry:{...a.entry,score:0}}]}];
+ const html=H.comparisonChart(groups,{width:320,highlight:'a'});assert(html.includes('history-series-active'));assert(html.includes('history-series-muted'));assert(html.includes('data-history-at="'+a.createdAt+'"'));assert(html.includes('· anterior'));assert.match(html,/<g class="history-line"><\/g>/);assert.equal((html.match(/<circle /g)||[]).length,2);
+});

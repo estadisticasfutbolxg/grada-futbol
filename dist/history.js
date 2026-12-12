@@ -67,20 +67,31 @@
   for(let n=min;n<=max+step/100;n+=step)ticks.push(round(Math.min(n,max)));
   if(ticks.at(-1)!==max)ticks.push(max);return {min,max,ticks};
  }
- function comparisonChart(series){
+ const patterns=Object.freeze(['','9 5','2 5','10 4 2 4','12 5','4 3']);
+ function seriesPattern(color,index=0){const found=palette.indexOf(color);return patterns[found<0?index%patterns.length:found];}
+ function comparisonChart(series,{width=860,highlight=null}={}){
   const groups=series.slice(0,6),all=groups.flatMap(s=>s.points);if(!all.length)return '<p class="empty">Todavía no hay capturas para esta selección.</p>';
-  const scale=chartScale(all.map(p=>p.entry?.score)),width=860,height=300,left=65,right=25,top=22,bottom=52,times=all.map(p=>Date.parse(p.createdAt)),min=Math.min(...times),max=Math.max(...times),x=t=>left+(max===min ? .5 : (t-min)/(max-min))*(width-left-right),y=v=>top+(scale.max-v)/(scale.max-scale.min)*(height-top-bottom);
-  let lines='',dots='';
-  groups.forEach((group,index)=>{const color=/^#[0-9a-f]{6}$/i.test(group.color||'')?group.color:palette[index],rows=[...group.points].sort((a,b)=>Date.parse(a.createdAt)-Date.parse(b.createdAt));
+  width=Math.max(260,Math.min(860,width));const compact=width<650,height=compact?420:350,left=compact?45:65,right=compact?126:190,top=30,bottom=62,edge=width-right;
+  const scale=chartScale(all.map(p=>p.entry?.score)),times=all.map(p=>Date.parse(p.createdAt)),min=Math.min(...times),max=Math.max(...times),x=t=>left+(max===min ? .5 : (t-min)/(max-min))*(edge-left),y=v=>top+(scale.max-v)/(scale.max-scale.min)*(height-top-bottom);
+  let lines='',dots='';const ends=[];
+  groups.forEach((group,index)=>{const color=/^#[0-9a-f]{6}$/i.test(group.color||'')?group.color:palette[index],pattern=seriesPattern(color,index),state=highlight?(highlight===group.key?' history-series-active':' history-series-muted'):'',rows=[...group.points].sort((a,b)=>Date.parse(a.createdAt)-Date.parse(b.createdAt));
    rows.forEach((p,i)=>{const a=p.entry;if(!finite(a?.score))return;const px=x(Date.parse(p.createdAt)),py=y(a.score),previous=rows[i-1],d=previous&&change(p,previous,a,previous.entry);
-    if(previous&&finite(previous.entry?.score)&&finite(d.value))lines+='<line data-history-series="'+esc(group.key)+'" stroke="'+color+'" class="'+(groups.length===1&&d.value<0?'history-fall':'history-rise')+'" x1="'+x(Date.parse(previous.createdAt))+'" y1="'+y(previous.entry.score)+'" x2="'+px+'" y2="'+py+'"/>';
-    dots+='<circle data-history-series="'+esc(group.key)+'" fill="'+color+'" cx="'+px+'" cy="'+py+'" r="5" tabindex="0"><title>'+esc((group.name?group.name+' · ':'')+date(p.createdAt)+' · '+fmt(a.score)+(d?' · '+d.reason:''))+'</title></circle>';
+    if(previous&&finite(previous.entry?.score)&&finite(d.value))lines+='<line data-history-series="'+esc(group.key)+'" stroke="'+color+'" stroke-dasharray="'+pattern+'" class="history-curve'+state+'" x1="'+x(Date.parse(previous.createdAt))+'" y1="'+y(previous.entry.score)+'" x2="'+px+'" y2="'+py+'"/>';
+    dots+='<circle data-history-series="'+esc(group.key)+'" fill="'+color+'" class="history-dot'+state+'" data-history-at="'+esc(p.createdAt)+'" cx="'+px+'" cy="'+py+'" r="4" tabindex="0" role="button" aria-label="'+esc((group.name||'Score')+' · '+date(p.createdAt)+' · '+fmt(a.score)+'; tocar para destacar')+'"><title>'+esc((group.name?group.name+' · ':'')+date(p.createdAt)+' · '+fmt(a.score)+(d?' · '+d.reason:''))+'</title></circle>';
    });
+   const last=rows.filter(p=>finite(p.entry?.score)).at(-1);if(last)ends.push({key:group.key,name:group.name||'Score',color,pattern,state,last,y:y(last.entry.score)});
   });
-  const grid=scale.ticks.map(v=>'<line x1="'+left+'" x2="'+(width-right)+'" y1="'+y(v)+'" y2="'+y(v)+'"/><text x="'+(left-12)+'" y="'+(y(v)+4)+'" text-anchor="end">'+v.toLocaleString('es-ES',{maximumFractionDigits:4})+'</text>').join('');
-  return '<svg class="history-chart" data-score-min="'+scale.min+'" data-score-max="'+scale.max+'" viewBox="0 0 '+width+' '+height+'" role="img" aria-label="Evolución comparada del score. Eje ajustado de '+scale.min.toLocaleString('es-ES',{maximumFractionDigits:4})+' a '+scale.max.toLocaleString('es-ES',{maximumFractionDigits:4})+'. La tabla muestra valores y cambios."><g class="history-grid">'+grid+'</g><g class="history-line">'+lines+'</g><g class="history-points">'+dots+'</g><text x="'+left+'" y="'+(height-16)+'">'+esc(date(new Date(min).toISOString()))+'</text><text text-anchor="end" x="'+(width-right)+'" y="'+(height-16)+'">'+esc(date(new Date(max).toISOString()))+'</text></svg>';
+  // Separate labels only; never move a point or its data coordinate.
+  ends.sort((a,b)=>a.y-b.y);ends.forEach((e,i)=>{e.labelY=Math.max(top+12,e.y,i?ends[i-1].labelY+40:top+12);});
+  for(let i=ends.length-1;i>=0;i--)ends[i].labelY=Math.min(ends[i].labelY,i===ends.length-1?height-bottom-12:ends[i+1].labelY-40);
+  const labels=ends.map(e=>{const limit=compact?14:25,name=e.name.length>limit?e.name.slice(0,limit-1)+'…':e.name,px=x(Date.parse(e.last.createdAt)),py=y(e.last.entry.score),lx=edge+14,old=Date.parse(e.last.createdAt)<max;
+   return '<g class="history-end-label'+e.state+'" data-history-series="'+esc(e.key)+'" tabindex="0" role="button" aria-label="'+esc(e.name+' · '+fmt(e.last.entry.score)+(old?' · último dato anterior':'')+'; tocar para destacar')+'"><title>'+esc(e.name+' · '+date(e.last.createdAt)+' · '+fmt(e.last.entry.score))+'</title><path class="history-label-leader" d="M'+px+','+py+' L'+(edge+6)+','+py+' L'+(lx-3)+','+e.labelY+'"/><path class="history-label-swatch" stroke="'+e.color+'" stroke-dasharray="'+e.pattern+'" d="M'+lx+','+(e.labelY-10)+' h22"/><text class="history-end-name" x="'+lx+'" y="'+(e.labelY+4)+'">'+esc(name)+'</text><text class="history-end-value" x="'+lx+'" y="'+(e.labelY+19)+'">'+fmt(e.last.entry.score)+(old?' · anterior':'')+'</text></g>';
+  }).join('');
+  const grid=scale.ticks.map(v=>'<line x1="'+left+'" x2="'+edge+'" y1="'+y(v)+'" y2="'+y(v)+'"/><text x="'+(left-9)+'" y="'+(y(v)+4)+'" text-anchor="end">'+v.toLocaleString('es-ES',{maximumFractionDigits:4})+'</text>').join('');
+  const axisDate=(time,at,anchor)=>'<text class="history-axis-date" x="'+at+'" y="'+(height-35)+'" text-anchor="'+anchor+'"><tspan x="'+at+'">'+esc(new Intl.DateTimeFormat('es-ES',{day:'numeric',month:'short',timeZone:'Europe/Madrid'}).format(new Date(time)))+'</tspan><tspan x="'+at+'" dy="16">'+esc(new Intl.DateTimeFormat('es-ES',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Madrid'}).format(new Date(time)))+'</tspan></text>';
+  return '<svg class="history-chart" data-layout="'+(compact?'compact':'wide')+'" data-score-min="'+scale.min+'" data-score-max="'+scale.max+'" viewBox="0 0 '+width+' '+height+'" role="img" aria-label="Evolución comparada del score. Eje ajustado de '+scale.min.toLocaleString('es-ES',{maximumFractionDigits:4})+' a '+scale.max.toLocaleString('es-ES',{maximumFractionDigits:4})+'. Nombres junto a cada curva; toca un punto o nombre para destacarla."><rect class="history-plot-background" x="'+left+'" y="'+top+'" width="'+(edge-left)+'" height="'+(height-top-bottom)+'" rx="10"/><g class="history-grid">'+grid+'</g><g class="history-line">'+lines+'</g><g class="history-points">'+dots+'</g><g class="history-end-labels">'+labels+'</g>'+(min===max?axisDate(min,x(min),'middle'):axisDate(min,left,'start')+axisDate(max,edge,'end'))+'</svg>';
  }
  function seriesChart(points){return comparisonChart([{key:'single',name:'',points}]);}
- const api={schema,modelHash,kinds,playerKey,teamKey,validate,leagueEntries,withLeagues,change,deltaHTML,seriesChart,comparisonChart,chartScale,palette,fmt,date,esc};
+ const api={schema,modelHash,kinds,playerKey,teamKey,validate,leagueEntries,withLeagues,change,deltaHTML,seriesChart,comparisonChart,chartScale,seriesPattern,palette,fmt,date,esc};
  if(typeof module==='object'&&module.exports)module.exports=api;else root.GradaHistory=api;
 })(typeof window==='object'?window:globalThis);

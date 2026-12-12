@@ -92,3 +92,13 @@ test('default ranking uses the chosen measure, finite values and deterministic t
  assert.deepEqual(ui.topEntries(rows,'team').map(e=>e.key),['team:2@all','team:5@all','team:6@all','team:7@all','team:1@all']);
  assert.deepEqual(ui.topEntries(rows,'team','DEF').map(e=>e.key),['team:3@all','team:4@all','team:1@all','team:6@all','team:7@all']);assert.equal(ui.topEntries(rows,'league').length,0);
 });
+
+test('mobile controller highlights a tapped curve or dated point and resets without losing comparison or values',async()=>{
+ const c=client({extraEntities:6});c.get('history-chart').clientWidth=320;await c.controller.save(true);await c.controller.open();assert(c.get('history-chart').innerHTML.includes('viewBox="0 0 320 420"'));const count=()=>((c.get('history-chart').innerHTML.match(/<circle /g))||[]).length;assert.equal(count(),5);
+ const key=c.get('history-entity').value,match=/data-history-at="([^"]+)"/.exec(c.get('history-chart').innerHTML);assert(match);const at=match[1];
+ c.get('history-chart').onclick({target:{closest:()=>({dataset:{historySeries:key,historyAt:at}})}});assert.equal(count(),5);assert(c.get('history-chart').innerHTML.includes('history-series-active'));assert(c.get('history-point-info').innerHTML.includes(H.date(at)));assert.equal(c.get('history-point-info').hidden,false);assert.equal(c.get('history-unfocus').hidden,false);assert(c.get('history-selection').innerHTML.includes('aria-pressed="true"'));
+ c.get('history-unfocus').onclick();assert(!c.get('history-chart').innerHTML.includes('history-series-muted'));assert.equal(c.get('history-point-info').hidden,true);assert.equal(count(),5);
+ c.get('history-selection').onclick({target:{closest:()=>({dataset:{historyFocus:key}})}});assert(c.get('history-chart').innerHTML.includes('history-series-active'));c.get('history-selection').onclick({target:{closest:()=>({dataset:{historyFocus:key}})}});assert(!c.get('history-chart').innerHTML.includes('history-series-muted'));
+ assert(c.get('history-comparison-table').innerHTML.includes('data-label="Entidad"'));assert(c.get('history-table').innerHTML.includes('data-label="Datos y composición"'));assert(c.get('history-table').innerHTML.includes('data-label="Minutos"'));
+ let prevented=false;c.get('history-chart').onkeydown({key:'Enter',preventDefault:()=>{prevented=true;},target:{closest:()=>({dataset:{historySeries:key,historyAt:at}})}});assert(prevented);assert.equal(c.get('history-point-info').hidden,false);
+});

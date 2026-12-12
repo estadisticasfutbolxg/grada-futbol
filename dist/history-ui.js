@@ -10,11 +10,11 @@
   return rows.filter(e=>Number.isFinite(value(e))).sort((a,b)=>value(b)-value(a)||a.name.localeCompare(b.name,'es')||a.key.localeCompare(b.key)).slice(0,5);
  }
  function create({document,fetcher,history:H,buildSnapshot,onChange=()=>{},leagueName=id=>id,currentRecord=()=>null,isVisible=()=>false,canSaveCurrent=()=>true,canInitialize=()=>true}){
-  const get=id=>document.getElementById(id),pinned=new Set(),colors=new Map(),initialPending=new Set();let initializing=null,saving=null,referenceOnly=false,automatic=true;let loadedKeys=[];let latest=null,changes={},catalog=new Map(),pending=[],points=[],cursor=null,selection='',generation=0,working=false,loading=null;
+  const get=id=>document.getElementById(id),pinned=new Set(),colors=new Map(),initialPending=new Set();let initializing=null,saving=null,referenceOnly=false,automatic=true,focusedKey=null,focusedAt=null;let loadedKeys=[];let latest=null,changes={},catalog=new Map(),pending=[],points=[],cursor=null,selection='',generation=0,working=false,loading=null;
   const message=text=>{get('history-message').textContent=text;};
   function defaults(){
    const rows=topEntries(catalog.values(),get('history-kind').value||'player',get('history-metric').value||'score');
-   pinned.clear();colors.clear();selection=rows[0]?.key||'';for(const e of rows.slice(1))pinned.add(e.key);get('history-search').value='';automatic=true;
+   pinned.clear();colors.clear();focusedKey=null;focusedAt=null;selection=rows[0]?.key||'';for(const e of rows.slice(1))pinned.add(e.key);get('history-search').value='';automatic=true;
   }
   async function request(url,options={}){const r=await fetcher(url,{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(120000),...options});if(!r.ok){let text;try{text=(await r.json()).error;}catch(_){}throw Error(text||'Histórico no disponible.');}return r.json();}
   function updateOptions(){
@@ -28,8 +28,12 @@
   function activeKeys(){return [...new Set([...pinned,selection].filter(k=>catalog.has(k)))];}
   function compareColors(){const keys=activeKeys();for(const key of colors.keys())if(!keys.includes(key))colors.delete(key);for(const key of keys)if(!colors.has(key))colors.set(key,H.palette.find(c=>![...colors.values()].includes(c)));return keys;}
   function renderSelection(){
-   const keys=compareColors();get('history-selection').innerHTML=keys.map(key=>'<span class="history-comparison-chip"><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="5" fill="'+colors.get(key)+'"/></svg><button type="button" class="linkbtn" data-history-focus="'+H.esc(key)+'">'+H.esc(catalog.get(key).name)+(key===selection?' · detalle':'')+'</button><button type="button" class="history-remove" data-history-remove="'+H.esc(key)+'" aria-label="Quitar '+H.esc(catalog.get(key).name)+'"'+(keys.length<2?' disabled':'')+'>×</button></span>').join('');
-   get('history-pin').disabled=!selection||pinned.has(selection)||pinned.size>=5;get('history-clear').hidden=keys.length<2;
+   const keys=compareColors();if(focusedKey&&!keys.includes(focusedKey)){focusedKey=null;focusedAt=null;}
+   const unit=get('history-metric').value||'score';
+   get('history-selection').innerHTML=keys.map(key=>{const e=catalog.get(key),color=colors.get(key),value=unit==='score'?e.score:e.units[unit],d=unit==='score'?changes[key]:changes[key]?.units?.[unit];
+    return '<span class="history-comparison-chip'+(focusedKey===key?' is-focused':'')+'"><button type="button" class="linkbtn" data-history-focus="'+H.esc(key)+'" aria-pressed="'+(focusedKey===key)+'"><svg width="30" height="12" aria-hidden="true"><line x1="1" y1="6" x2="29" y2="6" stroke="'+color+'" stroke-width="3" stroke-dasharray="'+H.seriesPattern(color)+'"/></svg><span class="history-chip-copy"><b>'+H.esc(e.name)+'</b><span>Score '+H.fmt(value)+(focusedKey===key?' · destacada':'')+'</span>'+(referenceOnly?'':H.deltaHTML(d))+'</span></button><button type="button" class="history-remove" data-history-remove="'+H.esc(key)+'" aria-label="Quitar '+H.esc(e.name)+'"'+(keys.length<2?' disabled':'')+'>×</button></span>';
+   }).join('');
+   get('history-pin').disabled=!selection||pinned.has(selection)||pinned.size>=5;get('history-clear').hidden=keys.length<2;get('history-unfocus').hidden=!focusedKey;
   }
   function pointFor(p,key){return {...p,entry:p.entries?p.entries[key]??null:loadedKeys[0]===key?p.entry:null};}
   async function load(){
@@ -82,13 +86,17 @@
   function render(){
    renderCurrent();renderSelection();
    const rows=[...points].sort((a,b)=>Date.parse(a.createdAt)-Date.parse(b.createdAt)),keys=activeKeys(),plot=rows.map(p=>metricPoint(pointFor(p,selection)));
-   get('history-chart').innerHTML=H.comparisonChart(keys.map(key=>({key,name:catalog.get(key).name,color:colors.get(key),points:rows.map(p=>metricPoint(pointFor(p,key)))})));
-   get('history-comparison-table').innerHTML=keys.length<2?'':'<div class="tablewrap"><table><thead><tr><th>Score</th><th>Entidad</th><th>Cambio</th><th>Captura · Madrid</th></tr></thead><tbody>'+rows.map((p,i)=>keys.map(key=>{const point=metricPoint(pointFor(p,key)),previous=i?metricPoint(pointFor(rows[i-1],key)):null;return '<tr><td class="highlight">'+H.fmt(point.entry?.score)+'</td><td>'+H.esc(catalog.get(key).name)+'</td><td>'+H.deltaHTML(H.change(point,previous,point.entry,previous?.entry))+'</td><td>'+H.esc(H.date(point.createdAt))+'</td></tr>';}).join('')).reverse().join('')+'</tbody></table></div>';
+   const width=get('history-chart').clientWidth||(typeof window==='object'?window.innerWidth-48:860);
+   get('history-chart').innerHTML=H.comparisonChart(keys.map(key=>({key,name:catalog.get(key).name,color:colors.get(key),points:rows.map(p=>metricPoint(pointFor(p,key)))})),{width,highlight:focusedKey});
+   const info=get('history-point-info');info.hidden=!focusedKey;
+   if(focusedKey){const p=rows.find(p=>p.createdAt===focusedAt)||rows.at(-1),value=p?metricPoint(pointFor(p,focusedKey)).entry?.score:null;info.innerHTML='<strong>'+H.esc(catalog.get(focusedKey).name)+'</strong><span>Score '+H.fmt(value)+(p?' · '+H.esc(H.date(p.createdAt)):' · sin registros')+'</span>';}
+
+   get('history-comparison-table').innerHTML=keys.length<2?'':'<div class="tablewrap"><table><thead><tr><th>Score</th><th>Entidad</th><th>Cambio</th><th>Captura · Madrid</th></tr></thead><tbody>'+rows.map((p,i)=>keys.map(key=>{const point=metricPoint(pointFor(p,key)),previous=i?metricPoint(pointFor(rows[i-1],key)):null;return '<tr><td data-label="Score" class="highlight">'+H.fmt(point.entry?.score)+'</td><td data-label="Entidad">'+H.esc(catalog.get(key).name)+'</td><td data-label="Cambio">'+H.deltaHTML(H.change(point,previous,point.entry,previous?.entry))+'</td><td data-label="Captura · Madrid">'+H.esc(H.date(point.createdAt))+'</td></tr>';}).join('')).reverse().join('')+'</tbody></table></div>';
    get('history-detail-title').textContent='Detalle de '+(catalog.get(selection)?.name||'la entidad seleccionada');
    get('history-table').innerHTML='<div class="tablewrap"><table><thead><tr><th>Score</th><th>Cambio</th><th>Captura · Madrid</th><th>Perfil / sistema</th><th>Minutos</th><th>Datos y composición</th></tr></thead><tbody>'+plot.map((p,i)=>{const a=p.entry,previous=plot[i-1],d=H.change(p,previous,a,previous?.entry),original=pointFor(rows[i],selection).entry;
     const sources=p.sources.filter(s=>original?.kind!=='league'||s.league===original.scope).map(s=>leagueName(s.league)+' · '+s.source+': '+H.date(s.capturedAt)+(s.fieldsFrom?' (campos '+H.date(s.fieldsFrom)+' — '+H.date(s.fieldsTo)+')':'')).join('; ');
     const members=original?.members?.map(m=>'<li>'+H.esc(m.role)+' · '+H.esc(m.name)+' · '+H.fmt(m.score)+'</li>').join('')||'';
-    return '<tr><td class="highlight">'+H.fmt(a?.score)+'</td><td>'+H.deltaHTML(d)+'</td><td>'+H.esc(H.date(p.createdAt))+'</td><td>'+H.esc(original?original.formation==='—'?({POR:'Portero',DEF:'Defensa',DEF_FB:'Lateral',DEL:'Delantero',MED:'Mediocampo general',MED_ATT:'Mediocampo ofensivo',MED_DEF:'Mediocampo defensivo','team.minutes_weighted_mean':'Equipo','league.club_mean.v1':'Media de equipos'}[original.profile]||original.profile):original.formation:'Fuera de la captura')+'</td><td>'+(original?.minutes??'—')+'</td><td><details><summary>Ver datos'+(members?' y once':'')+'</summary><p class="note">'+H.esc(sources)+'</p><p class="note">Modelo '+H.esc(p.modelHash.slice(0,12))+' · '+p.leagues.length+' competiciones.</p>'+(original?.missing.length?'<p>'+H.esc(original.missing.join(', '))+'</p>':'')+(members?'<ul>'+members+'</ul>':'')+'</details></td></tr>';
+    return '<tr><td data-label="Score" class="highlight">'+H.fmt(a?.score)+'</td><td data-label="Cambio">'+H.deltaHTML(d)+'</td><td data-label="Captura · Madrid">'+H.esc(H.date(p.createdAt))+'</td><td data-label="Perfil / sistema">'+H.esc(original?original.formation==='—'?({POR:'Portero',DEF:'Defensa',DEF_FB:'Lateral',DEL:'Delantero',MED:'Mediocampo general',MED_ATT:'Mediocampo ofensivo',MED_DEF:'Mediocampo defensivo','team.minutes_weighted_mean':'Equipo','league.club_mean.v1':'Media de equipos'}[original.profile]||original.profile):original.formation:'Fuera de la captura')+'</td><td data-label="Minutos">'+(original?.minutes??'—')+'</td><td data-label="Datos y composición"><details><summary>Ver datos'+(members?' y once':'')+'</summary><p class="note">'+H.esc(sources)+'</p><p class="note">Modelo '+H.esc(p.modelHash.slice(0,12))+' · '+p.leagues.length+' competiciones.</p>'+(original?.missing.length?'<p>'+H.esc(original.missing.join(', '))+'</p>':'')+(members?'<ul>'+members+'</ul>':'')+'</details></td></tr>';
    }).reverse().join('')+'</tbody></table></div>';
    get('history-more').hidden=!cursor;
    const leagueNote=catalog.get(selection)?.kind==='league'?' Liga: media de los equipos con dato, cada club pesa igual. La cobertura figura en Ver datos. No ajusta la dificultad entre ligas.':'';
@@ -108,13 +116,23 @@
   }
   async function open(){if(!latest&&!await load())return;if(referenceOnly&&!working)await initialize();updateOptions();metricOptions();await series();}
   get('history-pin').onclick=()=>{automatic=false;if(selection&&pinned.size<5)pinned.add(selection);renderSelection();message('Entidad fijada. Elige otra para comparar. Máximo seis curvas.');};
-  get('history-clear').onclick=()=>{automatic=false;pinned.clear();metricOptions();return series();};
+  get('history-clear').onclick=()=>{automatic=false;focusedKey=null;focusedAt=null;pinned.clear();metricOptions();return series();};
   get('history-defaults').onclick=()=>{defaults();updateOptions();metricOptions();return series();};
-  get('history-selection').onclick=event=>{const button=event.target?.closest?.('button'),remove=button?.dataset.historyRemove,focus=button?.dataset.historyFocus;if(remove){automatic=false;const keys=activeKeys();if(keys.length<2)return;pinned.delete(remove);if(selection===remove)selection=[...pinned][0]||keys.find(key=>key!==remove);get('history-search').value='';updateOptions();metricOptions();return series();}if(focus){automatic=false;if(focus!==selection){pinned.delete(focus);pinned.add(selection);selection=focus;}get('history-search').value='';updateOptions();metricOptions();render();}};
+  get('history-selection').onclick=event=>{const button=event.target?.closest?.('button'),remove=button?.dataset.historyRemove,focus=button?.dataset.historyFocus;if(remove){automatic=false;const keys=activeKeys();if(keys.length<2)return;pinned.delete(remove);if(selection===remove)selection=[...pinned][0]||keys.find(key=>key!==remove);get('history-search').value='';updateOptions();metricOptions();return series();}if(focus)return focusSeries(focus);};
+  function focusSeries(key,at=null){
+   if(!activeKeys().includes(key))return;automatic=false;
+   const toggle=focusedKey===key&&(!at||at===focusedAt);focusedKey=toggle?null:key;focusedAt=toggle?null:at;
+   if(key!==selection){pinned.delete(key);pinned.add(selection);selection=key;}
+   get('history-search').value='';updateOptions();metricOptions();render();
+  }
+  get('history-chart').onclick=event=>{const target=event.target?.closest?.('[data-history-series]');if(target)focusSeries(target.dataset.historySeries,target.dataset.historyAt||null);};
+  get('history-chart').onkeydown=event=>{if(['Enter',' '].includes(event.key)){event.preventDefault?.();get('history-chart').onclick(event);}};
+  get('history-unfocus').onclick=()=>{focusedKey=null;focusedAt=null;render();};
+  if(typeof window==='object'&&typeof window.addEventListener==='function'){let resize;window.addEventListener('resize',()=>{clearTimeout(resize);resize=setTimeout(()=>{if(isVisible())render();},100);},{passive:true});}
   get('history-save-current').onclick=async()=>{if(!canSaveCurrent()){message('Espera a que termine la carga, actualización o sincronización de datos.');return;}await save(true);};
   get('history-kind').onchange=()=>{get('history-metric').value='score';defaults();updateOptions();metricOptions();return series();};
   get('history-search').oninput=()=>{automatic=false;const before=selection;updateOptions();if(before!==selection){metricOptions();series();}};
-  get('history-entity').onchange=()=>{automatic=false;selection=get('history-entity').value;metricOptions();return series();};
+  get('history-entity').onchange=()=>{automatic=false;focusedKey=null;focusedAt=null;selection=get('history-entity').value;metricOptions();return series();};
   get('history-metric').onchange=()=>{defaults();updateOptions();metricOptions();return series();};get('history-more').onclick=()=>series(true);get('history-retry').onclick=()=>save();get('history-reload').onclick=async()=>{await load();await open();};
   return {load,initialize,save,open,delta,get pending(){return pending;}};
  }
