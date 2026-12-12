@@ -1,5 +1,15 @@
 # Estado comprobado de GRADA
 
+## Evolutivo adaptado al móvil · publicación privada · 12 de diciembre de 2026
+
+El gráfico de Evolución usa el ancho del contenedor, sin mínimo de 620 px. Nombres y último score junto a cada curva, etiquetas coincidentes separadas sin mover los puntos y trazos/colores coherentes con las tarjetas. Tocar curva, punto o nombre la destaca y muestra score/fecha; volver a tocar o Ver todas las líneas restablece la comparación. Últimos datos anteriores al extremo temporal explícitos. El formato alto compacto conserva el eje común y las reglas de huecos/incompatibilidades.
+
+Leyenda en tarjetas con nombre completo, trazo, score y cambio; controles adaptados y registros verticales con rótulos hasta 900 px. Conservan todos los campos, fuentes y composición, sin exigir desplazamiento horizontal de tablas en móvil. Sin nuevos cálculos ni consultas por redimensionar. [Contrato](HISTORY.md#evolución-adaptada-al-móvil).
+
+59 archivos Node, ESLint, documentación y diff correctos; CI completo correcto. Casos 260/320/390/430 px, seis valores coincidentes, trazos, fechas/ausencias y foco/reset/teclado. VM/DOM del bundle final con 17 competiciones/34 capturas y ancho 320 en los cinco tipos; cero cambios con iguales datos. 6.537 jugadores y 7.921 entidades en la vista, 14 ligas actuales coherentes. Último ajuste solo CSS y enlace versionado en HTML; módulos de servidor y JavaScript idénticos por hash. Sin QA visual ni medición real de layout en navegador. [Evidencia](../loop/tasks/20261212-codex-mobile-evolution.md).
+
+[PR #128](https://github.com/estadisticasfutbolxg/grada-futbol/pull/128) integrado. **v67**, fuente `c0a756d8d5daaaafae226f9806b8d0f785760919`, despliegue `appgdep_6b1ced0ce08881918060f08d71b883d7` succeeded. Worker `2d3ccf366dab9fdb717657f687ddddd325df2c9caaa15b151509ad90bdce5e45`; bundle `14f676d5eeddbe5b17bf6a5ccaf6dca682c9e135f4f5f0318b9c12e5a7558c70`. Solo propietario, política revisión 3 y entorno revisión 1. Verificación HTTP de v67: HTML/bundle/CSS exactos con etiquetas directas, foco, consulta de puntos y registros verticales; ancho mínimo de 620 px retirado. 34 capturas y cuatro informes intactos, 48 rutas retiradas 400/404; API histórica y capturas privadas 401 sin identidad. Sin suplantar al propietario. Modelo, SQLite, capturas originales e histórico persistido intactos; cero jugadores/partidos descargados o actualizados.
+
 ## Anillo de aportaciones y cinco mejores en Evolución · publicación privada · 11 de diciembre de 2026
 
 El gráfico de aportaciones del jugador muestra un anillo con score central, nombres permanentes conectados a cada porción y desglose de peso/aporte legible en móvil. El ángulo conserva el peso y el área coloreada respecto al anillo reproduce el score exacto, incluido juego limpio. El radar descriptivo y el cálculo original no cambian. [Geometría](SCORES.md#gráfico-de-aportaciones-del-jugador).
