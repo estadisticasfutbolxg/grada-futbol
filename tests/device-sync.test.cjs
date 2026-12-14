@@ -12,7 +12,7 @@ async function setup(){
  const {env,headers}=await access();const b=env.BUCKET,put=b.put.bind(b);
  // The production R2 onlyIf check is atomic. Reproduce both conditions in tests.
  b.put=async(key,value,options={})=>{await Promise.resolve();const existing=b.objects.get(key);if(options.onlyIf?.etagMatches&&existing?.etag!==options.onlyIf.etagMatches)return null;return put(key,value,options);};
- const get=b.get.bind(b);b.get=async key=>{const o=await get(key);if(!o)return null;const stored=b.objects.get(key);return {...o,arrayBuffer:async()=>stored.value.slice(0)};};
+ const get=b.get.bind(b);b.get=async key=>{const o=await get(key);if(!o)return null;const stored=b.objects.get(key);return {...o,body:new Blob([stored.value]).stream(),arrayBuffer:async()=>stored.value.slice(0)};};
  let posts=0;const fetcher=async(path,options={})=>{if(options.method==='POST')posts++;return API.handle(new Request('https://grada.test'+path,{...options,headers:{...headers,...options.headers,...(options.method==='POST'?{Origin:'https://grada.test'}:{})}}),env);};
  return {env,headers,fetcher,client:()=>Sync.create({fetcher}),posts:()=>posts};
 }
@@ -66,4 +66,51 @@ test('shared responses use gzip when accepted and retain private cache headers',
  const r=await API.handle(new Request('https://grada.test/api/captures?league=laliga',{headers:{...c.headers,'Accept-Encoding':'br, gzip'}}),c.env);assert.equal(r.headers.get('Content-Encoding'),'gzip');assert.equal(r.headers.get('Cache-Control'),'private, no-store');
  const body=await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json();assert.deepEqual(body.sources,await c.client().read(league));
  const plain=await API.handle(new Request('https://grada.test/api/captures?league=laliga',{headers:{...c.headers,'Accept-Encoding':'gzip;q=0'}}),c.env);assert.equal(plain.headers.get('Content-Encoding'),null);
+});
+
+test('a slow R2 read cannot hold up an unrelated capture request',async()=>{
+ const c=await setup();
+ const bucket=c.env.BUCKET,get=bucket.get.bind(bucket);
+ let release,started;
+ const gate=new Promise(resolve=>{release=resolve;});
+ const bothStarted=new Promise(resolve=>{started=resolve;});
+ let blocked=0;
+ bucket.get=async key=>{
+  if(key===API.prefix+'laliga.json.gz'){
+   if(++blocked===2)started();
+   await gate;
+  }
+  return get(key);
+ };
+ const slow=Promise.all([c.client().read(league),c.client().read(league)]);
+ try{
+  await bothStarted;
+  let timer;
+  try{
+   assert.equal(await Promise.race([
+    c.client().read(L.get('premier-league')),
+    new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Unrelated read waited for the blocked requests')),1000);})
+   ]),null);
+  }finally{clearTimeout(timer);}
+ }finally{release();await slow;}
+});
+
+test('retrying failed synchronization saves the pending history point once',async()=>{
+ const h=require('./helpers/app-harness.cjs').harness(),calls=[];
+ h.run(`
+  for(const league of GradaLeagues.list())datasets.set(league.id,{});
+  loaded=true;
+  historyNeedsCapture=true;
+  syncIssues.add('laliga');
+  scoreHistory={save:async fresh=>{record(fresh);return true;},initialize:async()=>true};
+  loadLeagues=async()=>syncIssues.clear();
+  activateLeague=()=>{};
+ `,{record:fresh=>calls.push(fresh)});
+ assert.match(await h.run('saveRefreshHistory()'),/histórico está pendiente/);
+ assert.deepEqual(calls,[]);
+ await h.run('retryLeagueLoads()');
+ assert.deepEqual(calls,[true]);
+ assert.match(h.node('#refresh-status').textContent,/Histórico actualizado/);
+ await h.run('retryLeagueLoads()');
+ assert.deepEqual(calls,[true]);
 });

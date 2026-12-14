@@ -37,6 +37,7 @@ let selectedIdeal='leagues',selectedIdealClub='';const idealCache=new WeakMap();
 const leaderMinimums={field:450,saves:180},leaderMinimumEdited=new Set();
 const captureStore=GradaRefresh.captureStore();
 const sharedCaptures=GradaSync.create(),syncIssues=new Set();
+let historyNeedsCapture=false;
 const capturesSynced=()=>!publishedCapture&&!syncIssues.size&&datasets.size===GradaLeagues.list().length;
 let dateHistory=null;
 function dataDateHistory(){
@@ -796,8 +797,9 @@ async function refreshData(){
     if(outcomes.length)activateLeague(scope);
     const checked=outcomes.reduce((n,o)=>n+o.checked.length,0),total=ids.reduce((n,id)=>n+GradaRefresh.refreshSources(GradaLeagues.get(id)).length,0),failed=outcomes.flatMap(o=>o.failed.map(key=>GradaLeagues.get(o.id).name+' · '+GradaRefresh.names[key]));
     const summary=showRefreshReport(outcomes,ids);
-    if(checked&&capturesSynced())await scoreHistory?.save(true);
-    $('#refresh-status').textContent='Actualización finalizada. '+summary+'Fuentes consultadas: '+checked+'/'+total+'. '+(checked?'Datos combinados y scores recalculados. ':'')+(failed.length?'Se conservan las capturas anteriores de '+failed.join('; ')+'. ':'')+'Cada fuente mantiene su fecha. '+(syncIssues.size?'No se han sincronizado algunas competiciones; el histórico espera a la sincronización. Usa Reintentar para compartirlas con tus otros dispositivos.':'Capturas sincronizadas entre tus dispositivos.')+(outcomes.some(o=>!o.saved)?' No se pudo guardar algún respaldo local.':'');
+    if(checked)historyNeedsCapture=true;
+    const historyMessage=await saveRefreshHistory();
+    $('#refresh-status').textContent='Actualización finalizada. '+summary+'Fuentes consultadas: '+checked+'/'+total+'. '+(checked?'Datos combinados y scores recalculados. ':'')+(failed.length?'Se conservan las capturas anteriores de '+failed.join('; ')+'. ':'')+'Cada fuente mantiene su fecha. '+(syncIssues.size?'No se han sincronizado algunas competiciones; el histórico espera a la sincronización. Usa Reintentar para compartirlas con tus otros dispositivos.':'Capturas sincronizadas entre tus dispositivos.')+(outcomes.some(o=>!o.saved)?' No se pudo guardar algún respaldo local.':'')+historyMessage;
   }finally{refreshing=false;updateLeagueOptions();updateRefreshButton();renderDataDates();finishLoadingProgress('Actualización finalizada',syncIssues.size?loadingSummary():outcomes.some(o=>o.failed.length)?'Algunas fuentes no respondieron; se conservan sus capturas anteriores.':loadIssues.size?'Quedan ligas pendientes de carga.':'');}
 }
 const terms = [
@@ -966,13 +968,20 @@ function loadingSummary(){
   const pending=[...loadIssues].filter(([,issue])=>!issue.backup).map(([id])=>GradaLeagues.get(id).name),backups=[...loadIssues].filter(([,issue])=>issue.backup).map(([id])=>GradaLeagues.get(id).name);
   return (syncIssues.size?'Datos sin sincronizar en '+[...syncIssues].map(id=>GradaLeagues.get(id).name).join(', ')+'. Este dispositivo usa su respaldo; puede diferir de otros. Reintenta la sincronización. ':'')+(pending.length?'Pendientes: '+pending.join(', ')+'. ':'')+(backups.length?'Conservando capturas anteriores verificadas: '+backups.join(', ')+'. Se conservan sus fechas originales. ':'');
 }
+async function saveRefreshHistory(){
+  if(!historyNeedsCapture||!scoreHistory)return '';
+  if(!capturesSynced())return ' El histórico está pendiente. Reintenta la carga de las competiciones.';
+  historyNeedsCapture=false;
+  const saved=await scoreHistory.save(true);
+  return saved?' Histórico actualizado.':' No se pudo guardar la captura. Puedes reintentarlo en Evolución.';
+}
 async function retryLeagueLoads(){
   if(loadingCaptures||refreshing||!loadIssues.size&&!syncIssues.size)return;
   const scope=currentLeague;$('#load-retry').disabled=true;
   await loadLeagues([...new Set([...loadIssues.keys(),...syncIssues])]);
   if(datasets.size)activateLeague(isLeagueGroup()||datasets.has(scope)?scope:GradaLeagues.list().find(l=>datasets.has(l.id)).id);
   const summary=loadingSummary();finishLoadingProgress(datasets.size+'/'+GradaLeagues.list().length+' competiciones disponibles',summary);
-  $('#refresh-status').textContent=summary;
+  $('#refresh-status').textContent=summary+await saveRefreshHistory();
   if(loaded&&!publishedCapture)void scoreHistory.initialize();
 }
 $('#load-retry').onclick=retryLeagueLoads;

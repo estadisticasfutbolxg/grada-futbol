@@ -27,7 +27,7 @@ test('retired competitions cannot refresh or reappear through old capture caches
  for(const path of ['/api/player/fotmob?league=a-league&player=1','/api/players/fotmob?league=a-league&players=1'])assert.equal((await app.handle(new Request(base+path,{headers}),{},options)).status,400);
  assert.equal(calls,0);
 });
-test('decoded season captures are shared during concurrent reads and evicted as more leagues load',async()=>{
+test('concurrent requests decode their own streams and reuse completed season captures',async()=>{
  const original=globalThis.DecompressionStream;let decodes=0,active=0,maxActive=0;globalThis.DecompressionStream=class{constructor(format){const stream=new original(format);decodes++;active++;maxActive=Math.max(maxActive,active);return {writable:stream.writable,readable:stream.readable.pipeThrough(new TransformStream({flush(){active--;}}))};}};
  try{
   const origin='https://bounded-decodes.test',store=cache(),assets={};
@@ -37,8 +37,8 @@ test('decoded season captures are shared during concurrent reads and evicted as 
    await store.put(app.apiKey(origin,'fotmob',id),new Response(JSON.stringify(fresh)));
   }
   const read=async id=>{const r=await app.handle(new Request(origin+'/downloads/fotmob-'+id+'-2026-27.json'),assets,{cache:store});assert.equal((await r.json()).metadata.imported_at,'2026-11-24T14:00:00Z');};
-  await Promise.all([read('portugal'),read('portugal')]);assert.equal(decodes,1);
-  await read('eredivisie');await read('belgium');assert.equal(decodes,3);await read('portugal');assert.equal(decodes,4);await Promise.all(['portugal','eredivisie','belgium','scotland','denmark'].map(read));assert.equal(maxActive,2);
+  await Promise.all([read('portugal'),read('portugal')]);assert.equal(decodes,2);
+  await read('eredivisie');await read('belgium');assert.equal(decodes,4);await read('portugal');assert.equal(decodes,5);await Promise.all(['portugal','eredivisie','belgium','scotland','denmark'].map(read));assert(maxActive>1);
  }finally{globalThis.DecompressionStream=original;}
 });
 test('simultaneous refreshes are deduplicated, failures are bounded, and last valid data stays available',async()=>{

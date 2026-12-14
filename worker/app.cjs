@@ -8,25 +8,23 @@ const history=require('./history.cjs');
 const captures=require('./captures.cjs');
 const running=new Map(),localCache=new Map();
 const rosters=new Map();
-// Two decoded captures cover the two simultaneous refresh leagues. Retaining
-// every parsed season would make memory grow with the expanded league catalog.
-const decodedAssets=new Map(),decodingAssets=new WeakMap(),decodeQueue=[],encodedAssets=new WeakMap();
-let activeDecodes=0;
+// Keep only completed values across requests. Worker streams belong to the
+// request that created them and cannot be shared through a pending promise.
+const decodedAssets=new Map(),encodedAssets=new WeakMap();
 function assetBytes(asset){if(!encodedAssets.has(asset))encodedAssets.set(asset,Uint8Array.from(atob(asset.gzip),c=>c.charCodeAt(0)));return encodedAssets.get(asset);}
-function decodeNext(){
- while(activeDecodes<2&&decodeQueue.length){const job=decodeQueue.shift();activeDecodes++;job().finally(()=>{activeDecodes--;decodeNext();});}
-}
-function assetJSON(asset){
- const found=decodedAssets.get(asset);if(found){decodedAssets.delete(asset);decodedAssets.set(asset,found);return found;}
- if(decodingAssets.has(asset))return decodingAssets.get(asset);
- let resolve,reject;const value=new Promise((yes,no)=>{resolve=yes;reject=no;});decodingAssets.set(asset,value);
- decodeQueue.push(async()=>{
-  try{const bytes=assetBytes(asset),data=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
-   while(decodedAssets.size>=2)decodedAssets.delete(decodedAssets.keys().next().value);
-   decodedAssets.set(asset,value);resolve(data);
-  }catch(error){reject(error);}finally{decodingAssets.delete(asset);}
- });decodeNext();
- return value;
+async function assetJSON(asset){
+ if(decodedAssets.has(asset)){
+  const data=decodedAssets.get(asset);
+  decodedAssets.delete(asset);
+  decodedAssets.set(asset,data);
+  return data;
+ }
+ const body=new Blob([assetBytes(asset)]).stream().pipeThrough(new DecompressionStream('gzip'));
+ const data=await new Response(body).json();
+ decodedAssets.delete(asset);
+ while(decodedAssets.size>=2)decodedAssets.delete(decodedAssets.keys().next().value);
+ decodedAssets.set(asset,data);
+ return data;
 }
 let localBytes=0;
 // Sites can deny the default Cache API. Caching must never gate source assets.
@@ -142,8 +140,6 @@ async function handle(request,assets,{cache=sharedCache(),fetcher=fetch,now=Date
    if(!['fotmob','espn'].includes(source.source))return request.method==='HEAD'?new Response(null,{headers:cached.headers}):cached;
    try{
     const validator=source.source==='fotmob'?fotmob:espn;
-    // Wait for a bounded published decode before parsing the refreshed body;
-    // queued league requests retain streams rather than full season objects.
     const published=validator.validate(await assetJSON(asset)),current=validator.validate(await cached.json());
     const newer=Date.parse(current.metadata.imported_at)>Date.parse(published.metadata.imported_at);
     const restore=source.source==='fotmob'?(data,backup)=>fotmob.restorePenalties(fotmob.restoreTeams(profiles.restore(data,backup),backup),backup):espn.restoreIdentities;
