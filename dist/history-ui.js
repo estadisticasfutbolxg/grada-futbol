@@ -9,11 +9,26 @@
   const value=e=>metric==='score'?e.score:e.units?.[metric];
   return rows.filter(e=>Number.isFinite(value(e))).sort((a,b)=>value(b)-value(a)||a.name.localeCompare(b.name,'es')||a.key.localeCompare(b.key)).slice(0,5);
  }
- function create({document,fetcher,history:H,buildSnapshot,onChange=()=>{},leagueName=id=>id,currentRecord=()=>null,isVisible=()=>false,canSaveCurrent=()=>true,canInitialize=()=>true}){
+ function create({document,fetcher,history:H,buildSnapshot,onChange=()=>{},leagueName=id=>id,currentPlayers=null,synchronize=null,currentRecord=()=>null,isVisible=()=>false,canSaveCurrent=()=>true,canInitialize=()=>true}){
   const get=id=>document.getElementById(id),pinned=new Set(),colors=new Map(),initialPending=new Set();let initializing=null,saving=null,referenceOnly=false,automatic=true,focusedKey=null,focusedAt=null;let loadedKeys=[];let latest=null,changes={},catalog=new Map(),pending=[],points=[],cursor=null,selection='',generation=0,working=false,loading=null;
   const message=text=>{get('history-message').textContent=text;};
+  // Keep the durable catalog separate: an unsaved score must never become
+  // a previous score, a delta, or a historical row.
+  let savedEntries=new Map();
+  function rebuildCatalog(){
+   catalog=new Map(savedEntries);
+   if(currentPlayers)for(const e of currentPlayers())catalog.set(e.key,e);
+   for(const key of pinned)if(!catalog.has(key))pinned.delete(key);
+  }
   function defaults(){
-   const rows=topEntries(catalog.values(),get('history-kind').value||'player',get('history-metric').value||'score');
+   const kind=get('history-kind').value||'player',metric=get('history-metric').value||'score';
+   let candidates=[...catalog.values()].filter(e=>e.kind===kind);
+   if(currentPlayers&&kind==='player')candidates=[...currentPlayers()];
+   else if(currentPlayers){
+    if(kind==='team')candidates=candidates.filter(e=>e.scope==='all');
+    candidates=candidates.map(e=>{const live=currentRecord(e.key)?.entry;return live?{...e,score:live.score,units:live.units}:null;}).filter(Boolean);
+   }
+   const rows=topEntries(candidates,kind,metric);
    pinned.clear();colors.clear();focusedKey=null;focusedAt=null;selection=rows[0]?.key||'';for(const e of rows.slice(1))pinned.add(e.key);get('history-search').value='';automatic=true;
   }
   async function request(url,options={}){const r=await fetcher(url,{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(120000),...options});if(!r.ok){let text;try{text=(await r.json()).error;}catch(_){}throw Error(text||'Histórico no disponible.');}return r.json();}
@@ -25,20 +40,39 @@
    selection=selection||rows[0]?.key||'';get('history-entity').innerHTML=rows.map(e=>'<option value="'+H.esc(e.key)+'"'+(e.key===selection?' selected':'')+'>'+H.esc(e.name)+'</option>').join('');get('history-entity').value=selection;get('history-entity').disabled=!rows.length;
    get('history-search-note').textContent=matches.length>250?'Se muestran 250 coincidencias. Escribe parte del nombre para encontrar una concreta.':matches.length?matches.length+' entidades disponibles.':'Sin coincidencias. Se mantiene la entidad seleccionada.';
   }
-  function activeKeys(){return [...new Set([...pinned,selection].filter(k=>catalog.has(k)))];}
+  function activeKeys(){const ordered=automatic?[selection,...pinned]:[...pinned,selection];return [...new Set(ordered.filter(k=>catalog.has(k)))];}
   function compareColors(){const keys=activeKeys();for(const key of colors.keys())if(!keys.includes(key))colors.delete(key);for(const key of keys)if(!colors.has(key))colors.set(key,H.palette.find(c=>![...colors.values()].includes(c)));return keys;}
   function renderSelection(){
    const keys=compareColors();if(focusedKey&&!keys.includes(focusedKey)){focusedKey=null;focusedAt=null;}
    const unit=get('history-metric').value||'score';
-   get('history-selection').innerHTML=keys.map(key=>{const e=catalog.get(key),color=colors.get(key),value=unit==='score'?e.score:e.units[unit],d=unit==='score'?changes[key]:changes[key]?.units?.[unit];
-    return '<span class="history-comparison-chip'+(focusedKey===key?' is-focused':'')+'"><button type="button" class="linkbtn" data-history-focus="'+H.esc(key)+'" aria-pressed="'+(focusedKey===key)+'"><svg width="30" height="12" aria-hidden="true"><line x1="1" y1="6" x2="29" y2="6" stroke="'+color+'" stroke-width="3" stroke-dasharray="'+H.seriesPattern(color)+'"/></svg><span class="history-chip-copy"><b>'+H.esc(e.name)+'</b><span>Score '+H.fmt(value)+(focusedKey===key?' · destacada':'')+'</span>'+(referenceOnly?'':H.deltaHTML(d))+'</span></button><button type="button" class="history-remove" data-history-remove="'+H.esc(key)+'" aria-label="Quitar '+H.esc(e.name)+'"'+(keys.length<2?' disabled':'')+'>×</button></span>';
+   get('history-selection').innerHTML=keys.map(key=>{const e=catalog.get(key),color=colors.get(key),live=currentRecord(key),saved=referenceOnly?null:savedEntries.get(key);
+    const current=live?.entry,measure=entry=>unit==='score'?entry?.score:entry?.units?.[unit];
+    const value=measure(live?current:saved),old=measure(saved),different=live&&H.fmt(value)!==H.fmt(old);
+    const d=unit==='score'?changes[key]:changes[key]?.units?.[unit];
+    const note=different?'<small>Guardado '+H.fmt(old)+'</small>':referenceOnly?'':H.deltaHTML(d);
+    return '<span class="history-comparison-chip'+(focusedKey===key?' is-focused':'')+'"><button type="button" class="linkbtn" data-history-focus="'+H.esc(key)+'" aria-pressed="'+(focusedKey===key)+'"><svg width="30" height="12" aria-hidden="true"><line x1="1" y1="6" x2="29" y2="6" stroke="'+color+'" stroke-width="3" stroke-dasharray="'+H.seriesPattern(color)+'"/></svg><span class="history-chip-copy"><b>'+H.esc(e.name)+'</b><span>'+(live?'Actual ':'Guardado ')+H.fmt(value)+(focusedKey===key?' · destacada':'')+'</span>'+note+'</span></button><button type="button" class="history-remove" data-history-remove="'+H.esc(key)+'" aria-label="Quitar '+H.esc(e.name)+'"'+(keys.length<2?' disabled':'')+'>×</button></span>';
    }).join('');
    get('history-pin').disabled=!selection||pinned.has(selection)||pinned.size>=5;get('history-clear').hidden=keys.length<2;get('history-unfocus').hidden=!focusedKey;
   }
   function pointFor(p,key){return {...p,entry:p.entries?p.entries[key]??null:loadedKeys[0]===key?p.entry:null};}
   async function load(){
    if(loading)return loading;
-   loading=(async()=>{try{const result=await request('/api/history/latest');latest=result.current;referenceOnly=result.referenceOnly===true;changes=result.changes||{};catalog=new Map((latest?.entities||[]).map(e=>[e.key,e]));for(const key of pinned)if(!catalog.has(key))pinned.delete(key);if(automatic)defaults();updateOptions();message(referenceOnly?'La referencia publicada no es una captura de tu sesión. Se preparará la primera con todos tus datos cargados.':latest?'Último registro: '+H.date(latest.createdAt)+' · '+latest.entities.length+' entidades.':'El histórico comienza con la primera captura guardada.');onChange();return true;}catch(error){message(error.message);return false;}finally{loading=null;}})();return loading;
+   loading=(async()=>{
+    try{
+     const result=await request('/api/history/latest');
+     latest=result.current;referenceOnly=result.referenceOnly===true;changes=result.changes||{};
+     savedEntries=new Map((latest?.entities||[]).map(e=>[e.key,e]));
+     if(isVisible()||!currentPlayers){
+      rebuildCatalog();
+      if(automatic)defaults();
+      updateOptions();
+     }
+     message(referenceOnly?'La primera captura se preparará con todos tus datos cargados.':latest?'Último registro: '+H.date(latest.createdAt)+' · '+latest.entities.length+' entidades.':'El histórico comienza con la primera captura guardada.');
+     onChange();return true;
+    }catch(error){message(error.message);return false;}
+    finally{loading=null;}
+   })();
+   return loading;
   }
   async function save(newCapture=false,initial=false){
    if(saving){const result=await saving;if(!newCapture)return result;return save(newCapture,initial);}
@@ -52,7 +86,7 @@
     if(newCapture){
      if(pending.length>=4)throw Error('Quedan cuatro registros pendientes. Reintenta el guardado antes de otra captura histórica.');
      const snapshot=await buildSnapshot(text=>message(text)),present=new Set(snapshot.entities.map(e=>e.key));
-     for(const old of catalog.values())if(old.kind!=='league'&&!present.has(old.key))snapshot.entities.push({...old,score:null,units:Object.fromEntries(Object.keys(old.units).map(k=>[k,null])),members:[],missing:['Fuera de la captura actual']});
+     for(const old of savedEntries.values())if(old.kind!=='league'&&!present.has(old.key))snapshot.entities.push({...old,score:null,units:Object.fromEntries(Object.keys(old.units).map(k=>[k,null])),members:[],missing:['Fuera de la captura actual']});
      H.validate(snapshot);pending.push(snapshot);if(initial)initialPending.add(snapshot.id);
     }
     while(pending.length){const snapshot=pending[0];await request('/api/history',{method:'POST',headers:{'Content-Type':'application/json',...(initialPending.has(snapshot.id)?{'X-Grada-History-Initialize':'1'}:{})},body:JSON.stringify(snapshot)});initialPending.delete(snapshot.id);pending.shift();}
@@ -68,28 +102,32 @@
    })();try{return await initializing;}finally{initializing=null;}
   }
   function delta(key,value,leagues,unit=null,profile=null){
-   const entry=catalog.get(key),recorded=unit?entry?.units[unit]:entry?.score;
+   const entry=savedEntries.get(key),recorded=unit?entry?.units[unit]:entry?.score;
    if(referenceOnly||!latest||latest.modelHash!==H.modelHash||[...latest.leagues].sort().join('|')!==[...leagues].sort().join('|')||!Number.isFinite(value)||!Number.isFinite(recorded)||Math.abs(value-recorded)>1e-10||profile&&profile!==entry?.profile)return '';
    const d=unit?changes[key]?.units?.[unit]:changes[key];return d?H.deltaHTML({...d,reason:d.reason+' · Captura '+H.date(latest.createdAt)}):'';
   }
   function metricPoint(p){const unit=get('history-metric').value;if(!unit||unit==='score')return p;return {...p,entry:p.entry?{...p.entry,score:p.entry.units[unit]??null,...(p.entry.kind==='league'?{coverage:p.entry.unitCoverage[unit]||''}:{})}:null};}
   function renderCurrent(){
-   const live=currentRecord(selection),saved=referenceOnly?null:latest?.entities.find(e=>e.key===selection),unit=get('history-metric').value,actual=live?.entry;
+   const live=currentRecord(selection),saved=referenceOnly?null:savedEntries.get(selection),unit=get('history-metric').value,actual=live?.entry;
    const value=e=>unit&&unit!=='score'?e?.units?.[unit]??null:e?.score??null;
    if(!actual){get('history-current').innerHTML='<p class="note">Esta entidad no está disponible en los datos cargados de esta sesión. El histórico se conserva.</p>';get('history-save-current').hidden=true;return;}
    const measure=e=>({...e,score:value(e),...(e.kind==='league'&&unit&&unit!=='score'?{coverage:e.unitCoverage[unit]||''}:{})}),a=measure(actual),b=saved?measure(saved):null,change=H.change(live,referenceOnly?null:latest,a,b);
    const same=Number.isFinite(change.value)&&Math.abs(change.value)<1e-10;
-   const explanation=referenceOnly?'Todavía no hay capturas propias. La referencia publicada se conserva aparte y se registrarán tus datos cuando termine la carga completa.':points.length===1?(same?'El score coincide con la única captura propia. Todavía no existe una evolución entre fechas.':'Solo hay una captura propia. La diferencia compara tu sesión actual con ese registro; no representa un cambio entre dos fechas históricas.'):same?'El score coincide con el último registro guardado.':'El estado cargado y el guardado son distintos o no son comparables. Los puntos del gráfico son capturas guardadas. Puedes registrar el estado actual conservando los anteriores.';
-   get('history-current').innerHTML='<div><span>Score actual · esta sesión</span><strong>'+H.fmt(a.score)+'</strong></div><div><span>Último guardado'+(latest&&!referenceOnly?' · '+H.esc(H.date(latest.createdAt)):'')+'</span><strong>'+H.fmt(b?.score)+'</strong></div><div><span>Diferencia con el guardado</span>'+H.deltaHTML(change)+'</div><p class="note">'+H.esc(explanation)+'</p>';
+   const explanation=referenceOnly?'Todavía no hay capturas propias. La referencia publicada se conserva aparte y se registrarán tus datos cuando termine la carga completa.':points.length===1?(same?'El score coincide con la única captura propia. Todavía no existe una evolución entre fechas.':'Solo hay una captura propia. La diferencia compara tu sesión actual con ese registro; no representa un cambio entre dos fechas históricas.'):same?'El score coincide con el último registro guardado.':'El estado cargado y el guardado son distintos o no son comparables. Los círculos muestran las capturas guardadas. Puedes guardar el valor actual sin perderlas.';
+   get('history-current').innerHTML='<div><span>Score actual · GRADA</span><strong>'+H.fmt(a.score)+'</strong></div><div><span>Último guardado'+(latest&&!referenceOnly?' · '+H.esc(H.date(latest.createdAt)):'')+'</span><strong>'+H.fmt(b?.score)+'</strong></div><div><span>Diferencia con el guardado</span>'+H.deltaHTML(change)+'</div><p class="note">'+H.esc(explanation)+'</p>';
    get('history-save-current').hidden=false;get('history-save-current').disabled=working||!canSaveCurrent();
   }
   function render(){
    renderCurrent();renderSelection();
    const rows=[...points].sort((a,b)=>Date.parse(a.createdAt)-Date.parse(b.createdAt)),keys=activeKeys(),plot=rows.map(p=>metricPoint(pointFor(p,selection)));
    const width=get('history-chart').clientWidth||(typeof window==='object'?window.innerWidth-48:860);
-   get('history-chart').innerHTML=H.comparisonChart(keys.map(key=>({key,name:catalog.get(key).name,color:colors.get(key),points:rows.map(p=>metricPoint(pointFor(p,key)))})),{width,highlight:focusedKey});
+   get('history-chart').innerHTML=H.comparisonChart(keys.map(key=>({key,name:catalog.get(key).name,color:colors.get(key),current:metricPoint(currentRecord(key)||{}),points:rows.map(p=>metricPoint(pointFor(p,key)))})),{width,highlight:focusedKey});
    const info=get('history-point-info');info.hidden=!focusedKey;
-   if(focusedKey){const p=rows.find(p=>p.createdAt===focusedAt)||rows.at(-1),value=p?metricPoint(pointFor(p,focusedKey)).entry?.score:null;info.innerHTML='<strong>'+H.esc(catalog.get(focusedKey).name)+'</strong><span>Score '+H.fmt(value)+(p?' · '+H.esc(H.date(p.createdAt)):' · sin registros')+'</span>';}
+   if(focusedKey){
+    const live=currentRecord(focusedKey),p=focusedAt==='current'||(!focusedAt&&live)?null:rows.find(p=>p.createdAt===focusedAt)||rows.at(-1);
+    const value=metricPoint(p?pointFor(p,focusedKey):live||{}).entry?.score;
+    info.innerHTML='<strong>'+H.esc(catalog.get(focusedKey).name)+'</strong><span>'+(p?'Guardado ':'Actual ')+H.fmt(value)+(p?' · '+H.esc(H.date(p.createdAt)):'')+'</span>';
+   }
 
    get('history-comparison-table').innerHTML=keys.length<2?'':'<div class="tablewrap"><table><thead><tr><th>Score</th><th>Entidad</th><th>Cambio</th><th>Captura · Madrid</th></tr></thead><tbody>'+rows.map((p,i)=>keys.map(key=>{const point=metricPoint(pointFor(p,key)),previous=i?metricPoint(pointFor(rows[i-1],key)):null;return '<tr><td data-label="Score" class="highlight">'+H.fmt(point.entry?.score)+'</td><td data-label="Entidad">'+H.esc(catalog.get(key).name)+'</td><td data-label="Cambio">'+H.deltaHTML(H.change(point,previous,point.entry,previous?.entry))+'</td><td data-label="Captura · Madrid">'+H.esc(H.date(point.createdAt))+'</td></tr>';}).join('')).reverse().join('')+'</tbody></table></div>';
    get('history-detail-title').textContent='Detalle de '+(catalog.get(selection)?.name||'la entidad seleccionada');
@@ -114,7 +152,30 @@
   function metricOptions(){const selected=get('history-metric').value||'score',keys=activeKeys(),e=catalog.get(selection),units=Object.keys(e?.units||{}).filter(unit=>keys.every(key=>Object.hasOwn(catalog.get(key).units,unit)));
    get('history-metric').innerHTML='<option value="score">Score general</option>'+units.map(k=>'<option value="'+H.esc(k)+'">'+H.esc(({POR:'Portería',DEF:'Defensa',MED:'Centro del campo',DEL:'Delantera',MED_ATT:'Mediocampo ofensivo',MED_DEF:'Mediocampo defensivo',ATTACK:'Ataque'}[k])||k)+'</option>').join('');get('history-metric').value=selected==='score'||units.includes(selected)?selected:'score';
   }
-  async function open(){if(!latest&&!await load())return;if(referenceOnly&&!working)await initialize();updateOptions();metricOptions();await series();}
+  async function open(){
+   if(!latest&&!await load())return;
+   if(referenceOnly&&!working)await initialize();
+   rebuildCatalog();
+   if(automatic)defaults();
+   updateOptions();metricOptions();await series();
+  }
+  let reloading=null;
+  async function reload(force=false){
+   if(reloading)return reloading;
+   reloading=(async()=>{
+    if(loading)await loading;
+    const synced=!synchronize||await synchronize();
+    let refresh=force||!latest;
+    if(!refresh){
+     try{const page=await request('/api/history');refresh=page.items[0]?.createdAt!==(referenceOnly?undefined:latest.createdAt);}
+     catch(_){refresh=true;}
+    }
+    const ok=!refresh||await load();
+    if(isVisible())await open();
+    if(!ok||!synced)message('No se pudo verificar la sincronización. Los valores de este dispositivo pueden diferir. Vuelve a intentarlo.');
+   })();
+   try{await reloading;}finally{reloading=null;}
+  }
   get('history-pin').onclick=()=>{automatic=false;if(selection&&pinned.size<5)pinned.add(selection);renderSelection();message('Entidad fijada. Elige otra para comparar. Máximo seis curvas.');};
   get('history-clear').onclick=()=>{automatic=false;focusedKey=null;focusedAt=null;pinned.clear();metricOptions();return series();};
   get('history-defaults').onclick=()=>{defaults();updateOptions();metricOptions();return series();};
@@ -129,12 +190,12 @@
   get('history-chart').onkeydown=event=>{if(['Enter',' '].includes(event.key)){event.preventDefault?.();get('history-chart').onclick(event);}};
   get('history-unfocus').onclick=()=>{focusedKey=null;focusedAt=null;render();};
   if(typeof window==='object'&&typeof window.addEventListener==='function'){let resize;window.addEventListener('resize',()=>{clearTimeout(resize);resize=setTimeout(()=>{if(isVisible())render();},100);},{passive:true});}
-  get('history-save-current').onclick=async()=>{if(!canSaveCurrent()){message('Espera a que termine la carga, actualización o sincronización de datos.');return;}await save(true);};
+  get('history-save-current').onclick=async()=>{if(!canSaveCurrent()){message('Espera a que termine la carga, actualización o sincronización de datos.');return;}if(synchronize&&(!await synchronize()||!canSaveCurrent())){message('Comprueba la sincronización antes de guardar.');return;}await save(true);};
   get('history-kind').onchange=()=>{get('history-metric').value='score';defaults();updateOptions();metricOptions();return series();};
   get('history-search').oninput=()=>{automatic=false;const before=selection;updateOptions();if(before!==selection){metricOptions();series();}};
   get('history-entity').onchange=()=>{automatic=false;focusedKey=null;focusedAt=null;selection=get('history-entity').value;metricOptions();return series();};
-  get('history-metric').onchange=()=>{defaults();updateOptions();metricOptions();return series();};get('history-more').onclick=()=>series(true);get('history-retry').onclick=()=>save();get('history-reload').onclick=async()=>{await load();await open();};
-  return {load,initialize,save,open,delta,get pending(){return pending;}};
+  get('history-metric').onchange=()=>{defaults();updateOptions();metricOptions();return series();};get('history-more').onclick=()=>series(true);get('history-retry').onclick=()=>save();get('history-reload').onclick=()=>reload(true);
+  return {load,initialize,save,open,reload,delta,get busy(){return working;},get pending(){return pending;}};
  }
  const api={create,topEntries};if(typeof module==='object'&&module.exports)module.exports=api;else root.GradaHistoryUI=api;
 })(typeof window==='object'?window:globalThis);

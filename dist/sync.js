@@ -13,10 +13,20 @@
   }));
  }
  function create({fetcher=(...args)=>fetch(...args)}={}){
+  const versions=new Map();
+  async function changed(ids){
+   const response=await fetcher('/api/captures/versions',{cache:'no-store',signal:AbortSignal.timeout(15000)});
+   if(!response.ok)throw Error('No se pudo verificar la sincronización.');
+   const remote=(await response.json()).versions;
+   if(!remote||ids.some(id=>!Object.hasOwn(remote,id)))throw Error('Lista de versiones incompleta.');
+   return ids.filter(id=>remote[id]!==versions.get(id));
+  }
   async function request(league,options={}){
    const response=await fetcher('/api/captures?league='+encodeURIComponent(league.id),{cache:'no-store',signal:AbortSignal.timeout(60000),...options});
    if(!response.ok)throw Error('No se pudieron sincronizar los datos privados.');
-   const result=await response.json();return result.sources?sources(result.sources,league):null;
+   const result=await response.json(),data=result.sources?sources(result.sources,league):null;
+   versions.set(league.id,response.headers.get('X-Grada-Capture-Version'));
+   return data;
   }
   async function read(league){return request(league);}
   async function save(league,state){return request(league,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sources:sources(state,league)})});}
@@ -25,7 +35,7 @@
    if(remote&&JSON.stringify(next)===JSON.stringify(remote))return next;
    return save(league,next);
   }
-  return {read,save,synchronize};
+  return {read,save,synchronize,changed};
  }
  const api={sources,merge,create};if(node)module.exports=api;else root.GradaSync=api;
 })(typeof globalThis==='object'?globalThis:this);

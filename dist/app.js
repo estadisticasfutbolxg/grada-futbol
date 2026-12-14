@@ -247,13 +247,25 @@ function historyScopeModel(scope){
   if(!context.aligned.has(target))context.aligned.set(target,GradaCompetitions.alignPositions(target,context.reference.players));
   return historicalModel(context.aligned.get(target));
 }
+function playerHistoryIndex(context){
+  if(context.playerIndex)return context.playerIndex;
+  const model=historyScopeModel('all'),index=new Map();
+  for(const [p,profile] of model.players){
+    const key=GradaHistory.playerKey(p);
+    index.set(key,{key,kind:'player',name:p.name,score:profile?.score??null,profile:profile?.profileKey||p.pos,scope:'all',units:{}});
+  }
+  context.playerIndex=index;
+  return index;
+}
+function currentPlayers(){
+  return loaded?playerHistoryIndex(scoreContext()).values():[];
+}
 function currentHistoryRecord(key){
   if(!loaded)return null;const context=scoreContext();context.historyCurrent??=new Map();
   if(context.historyCurrent.has(key))return context.historyCurrent.get(key);
   let entry=null;
   if(key.startsWith('player:')){
-    const model=historyScopeModel('all'),p=model.data.players.find(p=>GradaHistory.playerKey(p)===key),q=p&&model.players.get(p);
-    if(p)entry={key,kind:'player',name:p.name,score:q?.score??null,profile:q?.profileKey||p.pos,units:{}};
+    entry=playerHistoryIndex(context).get(key)||null;
   }else if(key.startsWith('team:')){
     const scope=key.split('@')[1],model=historyScopeModel(scope),p=model?.data.teams.find(p=>GradaHistory.teamKey(p,scope)===key);
     if(p)entry={key,kind:'team',name:p.name,score:model.teams.get(p)?.score??null,profile:'team.minutes_weighted_mean',units:Object.fromEntries([...model.units].map(([id,s])=>[id,s.teams.get(String(p.id))?.area??null]))};
@@ -665,7 +677,12 @@ function navigate(v,scroll=true,preserveSort=false){
   $('#ranking-note').textContent=isTeamView()&&activeUnit()?GradaSquads.unitDefinition(activeUnit()):isTeamView()?GradaSquads.definition:GradaRadar.definition(rankingProfile).roleKey?'Solo candidatos con puesto publicado compatible. Los polivalentes pueden aparecer en varios grupos; conservan su mismo score individual, mixto para los laterales/carrileros. No se conoce el reparto de minutos por puesto.':rankingProfile.startsWith('MED_')?'Perfil estadístico por percentiles de los índices ofensivo y defensivo. Solo una ventaja ofensiva superior a 10 puntos asigna perfil ofensivo; los demás se integran en defensivos. El perfil selecciona los ejes del score; no indica un puesto táctico. Sin ambos índices completos, el perfil queda sin clasificar; puede tener un score general explícito.':'Un score único de su posición y perfil, con muestra suficiente y todos los ejes. La referencia común de ligas se conserva en tablas, fichas y rankings.';
   $('#tabletitle').textContent=v==='rankings'?GradaRadar.definition(rankingProfile).label:isTeamView()?'Ranking de equipos':'Ranking de jugadores';$('#tablesub').textContent=isTeamView()?'Scores de equipo ponderados por minutos, entre 0 y 1. Consulta pesos y contribuciones en la ficha.':activeLeaderKey?'Ranking de '+labels[activeLeaderKey]+(activeLeaderKey==='savesPer90'?' · porteros':' · jugadores de campo')+'. Misma selección que en portada.':'Selecciona un nombre para ver su radar. Score entre 0 y 1; — = no disponible.';
   if(v==='overview'){dashboard();renderLeaders();}
-  if(v==='history'){scoreHistory?.open();$('#team-comparison').hidden=true;if(scroll)window.scrollTo({top:0,behavior:'smooth'});return;}
+  if(v==='history'){
+    if(!applyingRemote){
+      if(previous!=='history'&&!publishedCapture&&!refreshing&&!loadingCaptures&&!scoreHistory?.busy)void scoreHistory?.reload();
+      else void scoreHistory?.open();
+    }
+    $('#team-comparison').hidden=true;if(scroll)window.scrollTo({top:0,behavior:'smooth'});return;}
   if(v==='fantasy'){GradaFantasy.open(document);$('#team-comparison').hidden=true;if(scroll)window.scrollTo({top:0,behavior:'smooth'});return;}
   if(v==='distributions'){renderDistributions();$('#team-comparison').hidden=true;if(scroll)window.scrollTo({top:0,behavior:'smooth'});return;}
   if(v==='ideal'){renderIdeal();$('#team-comparison').hidden=true;if(scroll)window.scrollTo({top:0,behavior:'smooth'});return;}
@@ -865,7 +882,7 @@ $('#analysis-y').onchange=()=>{analysisY=$('#analysis-y').value;renderDistributi
 $('#ideal-club').onchange=()=>{selectedIdealClub=$('#ideal-club').value;renderIdeal();};
 $('#nation-select').onchange=()=>{selectedNation=$('#nation-select').value;renderNations();};
 $('#nation-complete').onchange=renderNations;
-scoreHistory=GradaHistoryUI.create({currentRecord:currentHistoryRecord,isVisible:()=>view==='history',canSaveCurrent:()=>!refreshing&&!loadingCaptures&&capturesSynced(),canInitialize:()=>!refreshing&&!loadingCaptures&&capturesSynced(),leagueName:id=>GradaLeagues.get(id).name,document:{getElementById:id=>$('#'+id)},fetcher:(...args)=>fetch(...args),history:GradaHistory,
+scoreHistory=GradaHistoryUI.create({currentPlayers,synchronize:syncDevices,currentRecord:currentHistoryRecord,isVisible:()=>view==='history',canSaveCurrent:()=>!refreshing&&!loadingCaptures&&capturesSynced(),canInitialize:()=>!refreshing&&!loadingCaptures&&capturesSynced(),leagueName:id=>GradaLeagues.get(id).name,document:{getElementById:id=>$('#'+id)},fetcher:(...args)=>fetch(...args),history:GradaHistory,
   buildSnapshot:onProgress=>GradaHistoryData.build(scoreContext().inputs,{reference:scoreContext().reference,getModel:historicalModel,id:crypto.randomUUID(),onProgress}),
   onChange:()=>{if(!loaded)return;if(['overview','players','teams','rankings'].includes(view))renderTable();else if(view==='nations')renderNations();else if(view==='ideal')renderIdeal();}
 });
@@ -975,6 +992,48 @@ async function saveRefreshHistory(){
   const saved=await scoreHistory.save(true);
   return saved?' Histórico actualizado.':' No se pudo guardar la captura. Puedes reintentarlo en Evolución.';
 }
+// Compare lightweight R2 revisions before reloading only competitions changed
+// on another device. A failed check must never replace a verified local copy.
+let syncJob=null,applyingRemote=false;
+async function syncDevices(){
+  if(syncJob)return syncJob;
+  if(publishedCapture)return true;
+  if(!loaded||!initialLoadsComplete||refreshing||loadingCaptures||scoreHistory?.busy)return false;
+  syncJob=checkSharedData();
+  try{return await syncJob;}finally{syncJob=null;}
+}
+async function checkSharedData(){
+  try{
+    const changed=await sharedCaptures.changed(GradaLeagues.list().map(l=>l.id));
+    if(refreshing||loadingCaptures||scoreHistory?.busy)return false;
+    const missing=[...loadIssues].filter(([,issue])=>!issue.backup).map(([id])=>id);
+    const ids=[...new Set([...changed,...syncIssues,...missing])];
+    if(!ids.length)return true;
+    for(const id of changed)syncIssues.add(id);
+    await loadLeagues(ids);
+    applyingRemote=true;
+    const query=$('#search').value;
+    try{
+      if(datasets.size)activateLeague(currentLeague);
+      if(query){$('#search').value=query;if(['overview','rankings','players','teams'].includes(view))renderTable();}
+    }finally{applyingRemote=false;}
+    const summary=loadingSummary();
+    finishLoadingProgress('Datos compartidos revisados',summary);
+    $('#refresh-status').textContent=summary||'Scores actualizados con los datos compartidos.';
+    if(historyNeedsCapture)$('#refresh-status').textContent+=await saveRefreshHistory();
+    return !syncIssues.size;
+  }catch(_){
+    $('#refresh-status').textContent='No se pudo comprobar la sincronización. Los scores de este dispositivo pueden diferir.';
+    return false;
+  }
+}
+async function resumeScores(){
+  if(document.hidden||publishedCapture||!loaded||refreshing||loadingCaptures||scoreHistory?.busy)return;
+  await scoreHistory.reload();
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)void resumeScores();});
+window.addEventListener('pageshow',event=>{if(event.persisted)void resumeScores();});
+window.addEventListener('online',()=>void resumeScores());
 async function retryLeagueLoads(){
   if(loadingCaptures||refreshing||!loadIssues.size&&!syncIssues.size)return;
   const scope=currentLeague;$('#load-retry').disabled=true;
