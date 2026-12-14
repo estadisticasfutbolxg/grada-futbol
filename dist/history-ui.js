@@ -107,7 +107,7 @@
   async function series(append=false){
    const token=++generation,key=selection,keys=activeKeys();if(!key){points=[];cursor=null;render();return;}
    get('history-more').disabled=true;if(!append){points=[];cursor=null;render();}message('Cargando evolución…');
-   try{const result=await request('/api/history/series?'+(keys.length>1?'keys='+encodeURIComponent(keys.join(',')):'key='+encodeURIComponent(key))+(append&&cursor?'&cursor='+encodeURIComponent(cursor):''));if(token!==generation)return;loadedKeys=keys;points=append?[...points,...result.points]:result.points;cursor=result.cursor;render();message(referenceOnly?'Esperando la primera captura de tus datos completos. La referencia publicada no cuenta como evolución.':keys.length>1?'Comparando '+keys.length+' entidades':catalog.get(key)?.name||'Evolución');}
+   try{const result=await request('/api/history/series?'+(keys.length>1?'keys='+encodeURIComponent(keys.join(',')):'key='+encodeURIComponent(key))+(append&&cursor?'&cursor='+encodeURIComponent(cursor):''));if(token!==generation)return;loadedKeys=keys;points=append?[...points,...result.points]:result.points;cursor=result.cursor;render();message(referenceOnly?'Esperando la primera captura de tus datos completos. La referencia publicada no cuenta como evolución.':(keys.length>1?'Comparando '+keys.length+' entidades':catalog.get(key)?.name||'Evolución')+(points[0]?' · Última captura guardada: '+H.date(points[0].createdAt):''));}
    catch(error){if(token===generation)message(error.message);}
    finally{if(token===generation)get('history-more').disabled=false;}
   }
