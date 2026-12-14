@@ -565,3 +565,15 @@ footer{margin-top:36px;border-color:#d5e1d8;color:var(--muted);font-size:12px}
 .history-grid text{font-size:12px}.history-end-label.history-series-muted{opacity:.7}
 
 .nation-rank{display:inline-block;margin-inline-end:.4rem;padding:.12rem .35rem;border-radius:.35rem;background:#e6efe7;color:#23523a;font-size:.875rem;font-weight:700;font-variant-numeric:tabular-nums;vertical-align:middle}
+
+/* The current score sits apart from the timeline of saved captures. */
+.history-live-band rect{fill:#dfefe5}
+.history-chart .history-live-band text{fill:#15593c;font-size:12px;font-weight:750}
+.history-live-link{fill:none;stroke-width:2;stroke-dasharray:3 4}
+.history-live-dot{stroke:#fff;stroke-width:1.75;cursor:pointer}
+.history-chart .history-end-value{font-variant-numeric:tabular-nums;font-weight:650}
+.history-chip-copy>small{font-variant-numeric:tabular-nums;color:#506659}
+.history-legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:.85rem;color:#425f50}
+.history-legend span{display:inline-flex;align-items:center;gap:7px}
+.history-legend span:before{content:"";width:9px;height:9px;background:#226449;border-radius:50%}
+.history-legend span:last-child:before{border-radius:1px;transform:rotate(45deg)}

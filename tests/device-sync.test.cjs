@@ -114,3 +114,40 @@ test('retrying failed synchronization saves the pending history point once',asyn
  await h.run('retryLeagueLoads()');
  assert.deepEqual(calls,[true]);
 });
+
+test('private revision list detects exactly the stale competition on an already-open device',async()=>{
+ const c=await setup(),phone=c.client(),desktop=c.client();
+ c.env.BUCKET.list=async({prefix})=>({objects:[...c.env.BUCKET.objects].filter(([key])=>key.startsWith(prefix)).map(([key,o])=>({key,etag:o.etag}))});
+ const url='https://grada.test/api/captures/versions';
+ assert.equal((await API.handle(new Request(url),c.env)).status,401);
+ const mobileIds=['laliga','premier-league'];
+ await phone.save(league,sources());await phone.read(L.get('premier-league'));
+ assert.deepEqual(await phone.changed(mobileIds),[]);
+ await desktop.save(league,sources('2026-12-09T12:00:00Z'));
+ assert.deepEqual(await phone.changed(mobileIds),['laliga']);
+ assert.deepEqual(await desktop.changed(['laliga']),[]);
+ const response=await c.fetcher('/api/captures/versions');
+ assert.equal(response.headers.get('Cache-Control'),'private, no-store');
+ assert.deepEqual(Object.keys((await response.json()).versions),L.list().map(l=>l.id));
+ await phone.read(league);
+ assert.deepEqual(await phone.changed(mobileIds),[]);
+ assert.equal(c.posts(),2);
+});
+
+test('returning to GRADA merges pending checks, updates the active view and leaves unchanged competitions alone',async()=>{
+ const h=require('./helpers/app-harness.cjs').harness(),loads=[],renders=[];
+ h.run(`
+  for(const league of GradaLeagues.list())datasets.set(league.id,{});
+  loaded=initialLoadsComplete=true;currentLeague='leagues';
+  sharedCaptures.changed=async()=>['laliga'];
+  loadLeagues=async ids=>{record([...ids]);syncIssues.clear();};
+  activateLeague=render;
+ `,{record:ids=>loads.push(Array.from(ids)),render:id=>renders.push(id)});
+ await h.run('Promise.all([syncDevices(),syncDevices()])');
+ assert.deepEqual(loads,[['laliga']]);assert.deepEqual(renders,['leagues']);
+ await h.run('sharedCaptures.changed=async()=>[];syncDevices()');
+ assert.equal(loads.length,1);
+ assert.equal(await h.run('sharedCaptures.changed=async()=>{throw Error()};syncDevices()'),false);
+ assert.match(h.node('#refresh-status').textContent,/pueden diferir/);
+ assert.equal(renders.length,1);
+});

@@ -102,3 +102,40 @@ test('mobile controller highlights a tapped curve or dated point and resets with
  assert(c.get('history-comparison-table').innerHTML.includes('data-label="Entidad"'));assert(c.get('history-table').innerHTML.includes('data-label="Datos y composición"'));assert(c.get('history-table').innerHTML.includes('data-label="Minutos"'));
  let prevented=false;c.get('history-chart').onkeydown({key:'Enter',preventDefault:()=>{prevented=true;},target:{closest:()=>({dataset:{historySeries:key,historyAt:at}})}});assert(prevented);assert.equal(c.get('history-point-info').hidden,false);
 });
+
+test('live top five and phone labels follow current scores even across the 0.9 boundary, preserving saved points',async()=>{
+ const rows=Array.from({length:6},(_,i)=>({...snapshot().entities[0],key:'player:'+(100+i),name:'Player '+i,score:[.904,.89,.88,.87,.86,.85][i]}));
+ const saved={...snapshot(),entities:rows},live=rows.map(e=>({...e}));
+ live[0].score=.842;live[5].score=.927;
+ const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,{clientWidth:320,value:''});return nodes.get(id);};
+ const history={...H,modelHash:saved.modelHash};
+ let syncs=0;
+ const controller=ui.create({document:{getElementById:get},history,isVisible:()=>true,
+  currentPlayers:()=>live,currentRecord:key=>({...saved,entry:live.find(e=>e.key===key)}),
+  synchronize:async()=>{syncs++;return true;},
+  fetcher:async path=>Response.json(path==='/api/history/latest'?{current:saved}:{points:[{...saved,entries:Object.fromEntries(rows.map(e=>[e.key,e])),sources:[]}],cursor:null})
+ });
+ await controller.open();
+ assert.equal(get('history-entity').value,'player:105');
+ assert(!get('history-selection').innerHTML.includes('player:100'));
+ get('history-entity').value='player:100';await get('history-entity').onchange();
+ await get('history-clear').onclick();
+ assert.match(get('history-selection').innerHTML,/Actual 0,842.*Guardado 0,904/);
+ assert.match(get('history-chart').innerHTML,/0,842 · actual/);
+ assert.match(get('history-chart').innerHTML,/0,904/);
+ assert.equal((get('history-chart').innerHTML.match(/<circle /g)||[]).length,1);
+ assert.match(get('history-table').innerHTML,/0,904/);
+ assert.doesNotMatch(get('history-table').innerHTML,/0,842/);
+ assert.equal(controller.delta('player:100',.842,saved.leagues),'');
+ get('history-chart').onclick({target:{closest:()=>({dataset:{historySeries:'player:100',historyAt:'current'}})}});
+ assert.match(get('history-point-info').innerHTML,/Actual 0,842/);
+ live[0].score=0;
+ await get('history-reload').onclick();assert.equal(syncs,1);
+ assert.match(get('history-selection').innerHTML,/Actual 0,000/);
+ assert.equal(saved.entities[0].score,.904);
+ live[0].score=null;
+ await controller.open();
+ assert.match(get('history-selection').innerHTML,/Actual —/);
+ assert.doesNotMatch(get('history-chart').innerHTML,/data-history-at="current"/);
+ assert.match(get('history-chart').innerHTML,/0,904 · anterior/);
+});
