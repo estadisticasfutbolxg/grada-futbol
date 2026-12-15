@@ -165,7 +165,7 @@ function updateRadarProfiles(){
   historicalModel(target);
   scoreModel=context.models.get(target);squadAreas=scoreModel.overall;unitAreas=scoreModel.units;radarProfiles=new Map([...scoreModel.players,...scoreModel.teams]);
   rankingAxisKeys=new Set(GradaScores.rankingAxes(scoreModel,def));
-  $('#score-reference').textContent=loaded?'Score único por jugador y perfil · referencia común: '+context.inputs.length+' competiciones cargadas. Score de temporada, con liga y torneos; la selección filtra estadísticas y candidatos.':'';
+  $('#score-reference').textContent=loaded?'Score de temporada · '+context.inputs.length+(context.inputs.length===1?' competición':' competiciones'):'';
 }
 function squad(record){return scoreModel?.teams.has(record)?squadAreas.teams.get(String(record.id)):null;}
 function unitSummary(record,profileKey){return scoreModel?.teams.has(record)?unitAreas.get(profileKey)?.teams.get(String(record.id)):null;}
@@ -179,7 +179,6 @@ function rankingSort(){const def=GradaRadar.definition(rankingProfile);return de
 function indexPending(record){return GradaRadar.explain(radarProfiles.get(record));}
 function usesUnderstatModels() { return data?.metadata?.primary_source==='Understat' || isUnderstat(); }
 function primarySource(){return data?.metadata?.primary_source || leagueConfig().primary;}
-function isSeason() { return isLive() || isUnderstat() || isCombined(); }
 function source() { return loaded ? data.metadata.source : 'Sin datos'; }
 function teamStanding(p){if(Object.hasOwn(p,'team_id'))return null;return GradaStandings.lookup(p,{referenceTeams:scoreContext().reference.teams});}
 function metric(p,k) { if(k==='leaguePosition')return teamStanding(p)?.position??null;if(squadMetricKeys.has(k))return squadMetric(p,k);if(k==='radarArea')return radarProfiles.get(p)?.score??null;if(view==='rankings'&&rankingAxisKeys.has(k))return GradaMetrics.metric(p,k,GradaRadar.axis(k).unit);return GradaMetrics.metric(p,k,view==='rankings'?'total':unit); }
@@ -362,7 +361,9 @@ function renderTeamComparison(){
     select.value=teamCompareChoices[i]||'';select.disabled=teams().length<2;
   }
   const details=new Map($$('#team-comparison-body details').map(el=>[el.id,el.open]));
-  $('#team-comparison-body').innerHTML=GradaExplore.renderTeamComparison(GradaExplore.compareTeams(scoreModel,teamCompareChoices));
+  const comparison=GradaExplore.compareTeams(scoreModel,teamCompareChoices);
+  const notes=comparison?[comparison.left,comparison.right].map(t=>scoreInsight(t,true,t.name)).join(''):'';
+  $('#team-comparison-body').innerHTML=(notes?'<div class="team-insights">'+notes+'</div>':'')+GradaExplore.renderTeamComparison(comparison);
   $$('#team-comparison-body details').forEach(el=>{if(details.has(el.id))el.open=details.get(el.id);});
 }
 
@@ -423,11 +424,19 @@ function statisticalProfileNote(record){
 }
 const seasonNumber=new Intl.NumberFormat('es-ES',{maximumFractionDigits:2});
 const seasonValue=value=>Number.isFinite(value)?seasonNumber.format(value):'—';
+function scoreInsight(record,isTeam,name=''){
+  const profile=radarProfiles.get(record);
+  const text=isTeam?GradaComponents.teamSummary(scoreModel,record):GradaComponents.playerSummary(profile,record.minutes);
+  if(!text)return '';
+  const reference=isTeam?'Frente a los equipos de '+(GradaLeagues.get(record.league_key||data.metadata.league_key)?.name||data.metadata.competition):Number.isFinite(profile?.score)?'Frente a jugadores de su posición':'';
+  return GradaComponents.insight(text,reference,name);
+}
 function radarFor(record) {
   const profile=radarProfiles.get(record),sample=profile?.scoreSample,parts=record.competitionBreakdown||sample?.competitions;
   const ledger=parts?'<details class="national-ledger"><summary>Desglose por competición · '+parts.length+'</summary><p class="sub">El score usa la temporada disponible, independientemente del filtro. Cada eje conserva su muestra. Totales: suma de cifras conocidas; tasas: minutos propios. Los porcentajes sin denominador publicado son medias por minutos. Un guion no equivale a cero.</p><div class="tablewrap"><table><thead><tr><th>Competición</th><th>Min</th><th>Goles</th><th>Asist.</th><th>xG</th><th>xA</th></tr></thead><tbody>'+parts.map(p=>'<tr><th>'+esc(p.label)+'</th>'+['minutes','goals','assists','xg','xa'].map(k=>'<td>'+seasonValue(p[k])+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></details>':'';
   const position=record.seasonPosition?'<p class="sub">Posición de temporada: '+esc(record.pos)+' · puesto publicado en '+esc(GradaLeagues.get(record.seasonPosition.competition).name)+', con prioridad de liga y después minutos, independiente del score.</p>':'';
-  return (sample?'<p class="sub">Score de temporada · '+parts.length+' competiciones · '+seasonValue(sample.minutes)+' minutos. La tabla conserva las estadísticas de la selección actual.</p>':'')+position+GradaComponents.radar(record,players(),data.metadata,profile)+ledger;
+  const minutes=sample?'<p class="sub">'+seasonValue(sample.minutes)+' min · '+parts.length+(parts.length===1?' competición':' competiciones')+'</p>':'';
+  return minutes+GradaComponents.radar(record,players(),data.metadata,profile)+ledger+(position?'<details><summary>Posición de temporada</summary>'+position+'</details>':'');
 }
 function rows() {
   const search=$('#search').value.trim().toLocaleLowerCase('es'),rules=numericRules(),def=GradaRadar.definition(rankingProfile);
@@ -570,7 +579,7 @@ function renderCompare() {
   if (!choices.length || choices.some(id=>!a.find(p=>String(p.id) === String(id)))) choices = a.slice(0,2).map(p=>String(p.id));
   $('#comparegrid').innerHTML = choices.map((id,i)=>{
     const p = a.find(p=>String(p.id) === String(id));
-    return '<div class="panel"><p class="sub">JUGADOR '+(i+1)+'</p><select class="compareselect" data-compare="'+i+'" aria-label="Jugador '+(i+1)+'">'+alphabetical.map(q=>'<option value="'+esc(q.id)+'" '+(String(q.id) === String(id)?'selected':'')+'>'+esc(q.name)+' · '+esc(q.team)+'</option>').join('')+'</select><h2>'+esc(p.name)+'</h2><p class="sub">'+GradaBranding.playerClub(p,teams())+' · '+esc(p.pos)+'</p>'+'<details><summary>Fuentes y posición</summary>'+GradaDates.recordHTML(data,p)+combinationNote(p)+'</details>'+radarFor(p)+keysFor(p).map(k=>'<div class="comparestat"><span>'+columnLabel(k,false)+'</span><b>'+val(p,k)+originMark(p,k)+'</b></div>').join('')+'</div>';
+    return '<div class="panel"><p class="sub">JUGADOR '+(i+1)+'</p><select class="compareselect" data-compare="'+i+'" aria-label="Jugador '+(i+1)+'">'+alphabetical.map(q=>'<option value="'+esc(q.id)+'" '+(String(q.id) === String(id)?'selected':'')+'>'+esc(q.name)+' · '+esc(q.team)+'</option>').join('')+'</select><h2>'+esc(p.name)+'</h2><p class="sub">'+GradaBranding.playerClub(p,teams())+' · '+esc(p.pos)+'</p>'+scoreInsight(p,false)+'<details><summary>Fuentes y posición</summary>'+GradaDates.recordHTML(data,p)+combinationNote(p)+'</details>'+radarFor(p)+keysFor(p).map(k=>'<div class="comparestat"><span>'+columnLabel(k,false)+'</span><b>'+val(p,k)+originMark(p,k)+'</b></div>').join('')+'</div>';
   }).join('');
   $$('[data-compare]').forEach(e=>e.onchange=()=>{ choices[+e.dataset.compare] = e.value; renderCompare(); });
 }
@@ -578,15 +587,22 @@ function unitCard(record,profile){return GradaComponents.squadArea(unitSummary(r
 function detail(id,isTeam) {
   const p = (isTeam?teams():players()).find(p=>String(p.id) === String(id));
   if (!p) return;
-  $('#detailbody').innerHTML = '<span class="badge">'+esc(source())+'</span><h1 class="detailtitle">'+(isTeam?GradaBranding.teamLabel(p,{size:'lg'}):esc(p.name))+'</h1><p class="sub">'+(isTeam?esc(data.metadata.competition):GradaBranding.playerClub(p,teams()))+(' · '+GradaBranding.leagueLabel(p.league_key||currentLeague,p.league||leagueConfig().name))+' · '+esc(data.metadata.season)+(unit === '90'?' · volumen por 90 min':'')+'</p>'+GradaDates.recordHTML(data,p)+combinationNote(p)+(isTeam?GradaComponents.squadArea(squad(p)):'')+(isTeam&&view==='rankings'&&activeUnit()?unitCard(p,activeUnit()):isTeam?radarFor(p)+Object.keys(GradaSquads.unitKeys).map(key=>unitCard(p,key)).join(''):radarFor(p))+'<div class="detailstats">'+keysFor(p,isTeam).map(k=>'<div class="comparestat"><span>'+columnLabel(k,isTeam)+'</span><b>'+val(p,k)+originMark(p,k)+'</b></div>').join('')+'</div><p class="sub note">'+(isSeason()?esc(data.metadata.notes):'— = no disponible. Las tasas /90 usan los minutos de juego. PSxG y goles evitados no se calculan para StatsBomb. xA derivada del xG de tiros asistidos.')+'</p>';
-  if(isTeam){const summary=view==='rankings'&&activeUnit()?unitSummary(p,activeUnit()):squad(p);$('#detailbody').innerHTML=$('#detailbody').innerHTML.replace('</h1>','</h1>'+teamPlayers(summary));$$('[data-squad-player]').forEach(button=>button.onclick=()=>detail(button.dataset.squadPlayer,false));}
+  const unitKey=isTeam&&view==='rankings'?activeUnit():null;
+  const title='<h1 class="detailtitle">'+(isTeam?GradaBranding.teamLabel(p,{size:'lg'}):esc(p.name))+'</h1><p class="sub">'+(isTeam?'':GradaBranding.playerClub(p,teams())+' · ')+GradaBranding.leagueLabel(p.league_key||currentLeague,p.league||leagueConfig().name)+' · '+esc(data.metadata.season)+(unit === '90'?' · volumen por 90 min':'')+'</p>';
+  const sources='<details class="score-sources"><summary>Fuentes y criterios</summary>'+GradaDates.recordHTML(data,p)+combinationNote(p)+'<p class="sub note">'+esc(data.metadata.notes)+'</p></details>';
+  const chart=unitKey?unitCard(p,unitKey):radarFor(p);
+  const lines=isTeam&&!unitKey?'<details><summary>Plantilla y scores por línea</summary>'+GradaComponents.squadArea(squad(p))+Object.keys(GradaSquads.unitKeys).map(key=>unitCard(p,key)).join('')+'</details>':'';
+  const squadList=isTeam?teamPlayers(unitKey?unitSummary(p,unitKey):squad(p)):'';
+  const stats=keysFor(p,isTeam).map(k=>'<div class="comparestat"><span>'+columnLabel(k,isTeam)+'</span><b>'+val(p,k)+originMark(p,k)+'</b></div>').join('');
+  $('#detailbody').innerHTML=title+scoreInsight(p,isTeam)+chart+squadList+lines+sources+'<div class="detailstats">'+stats+'</div>';
+  if(isTeam)$$('[data-squad-player]').forEach(button=>button.onclick=()=>detail(button.dataset.squadPlayer,false));
   if(!$('#detail').open)$('#detail').showModal();
 }
 function teamPlayers(summary){
   if(!summary)return '';
   const scoreFormat=new Intl.NumberFormat('es-ES',{minimumFractionDigits:3,maximumFractionDigits:3});
   const list=[...summary.players].sort((a,b)=>alphabet.compare(a.name,b.name));
-  return '<section class="squad-area"><h2>Jugadores que forman este score</h2><p>El score del equipo es su media, dando más peso a quien juega más minutos. Los pendientes no cuentan.</p><div class="tablewrap"><table><thead><tr><th>Score</th><th>Jugador</th><th>Minutos</th><th>Peso</th></tr></thead><tbody>'+list.map(p=>'<tr><td>'+(Number.isFinite(p.area)?scoreFormat.format(p.area):'—')+'</td><td><button class="namebtn" data-squad-player="'+esc(p.id)+'">'+esc(p.name)+'</button>'+(p.included?'':'<small class="weight-detail">No cuenta · '+(p.area===null?'score pendiente':'sin minutos válidos')+'</small>')+'</td><td>'+seasonValue(p.minutes)+'</td><td>'+(p.included?seasonValue(p.weight*100)+' %':'—')+'</td></tr>').join('')+'</tbody></table></div></section>';
+  return '<details class="squad-area"'+(view==='rankings'?' open':'')+'><summary>Jugadores que forman este score</summary><p>Quien juega más minutos pesa más.</p><div class="tablewrap"><table><thead><tr><th>Score</th><th>Jugador</th><th>Minutos</th><th>Peso</th></tr></thead><tbody>'+list.map(p=>'<tr><td>'+(Number.isFinite(p.area)?scoreFormat.format(p.area):'—')+'</td><td><button class="namebtn" data-squad-player="'+esc(p.id)+'">'+esc(p.name)+'</button>'+(p.included?'':'<small class="weight-detail">No cuenta · '+(p.area===null?'score pendiente':'sin minutos válidos')+'</small>')+'</td><td>'+seasonValue(p.minutes)+'</td><td>'+(p.included?seasonValue(p.weight*100)+' %':'—')+'</td></tr>').join('')+'</tbody></table></div></details>';
 }
 function nationRankBadge(rank){
   return rank===undefined?'':'<span class="nation-rank" aria-label="Puesto '+rank+'">#'+rank+'</span>';
@@ -708,15 +724,17 @@ function applyData(next) {
   $$('[data-source]').forEach(e=>e.textContent = source()); $('.sidefoot').textContent = 'GRADA / '+leagueConfig().name.toUpperCase()+' 2026/27';
   $('.status').textContent = source();
   if (loaded) {
-    const m = data.metadata, when = m.imported_at?new Intl.DateTimeFormat('es-ES',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Madrid'}).format(new Date(m.imported_at)):'Sin fecha';
-    $('.scope').textContent = m.leagues?.length===0?'Sin capturas en esta selección':m.imported_matches+'/'+m.available_matches+' partidos · '+(m.complete?'cobertura completa':'cobertura parcial');
-    $('#data-status').textContent = m.competition+' '+m.season+' · '+m.source+' · '+m.imported_matches+'/'+m.available_matches+' partidos. Captura: '+when+' (Madrid). '+(isSeason()?m.notes:m.complete?'Cobertura completa de la competición.':'Cobertura parcial: los rankings no representan toda la competición.');
+    const m=data.metadata;
+    $('.scope').textContent=m.leagues?.length===0?'Sin datos':m.imported_matches+'/'+m.available_matches+' partidos';
+    const coverage=Number.isInteger(m.imported_matches)?seasonValue(m.imported_matches)+' partidos':'Partidos sin recuento';
+    $('#data-status').textContent=m.competition+' · '+coverage+' · '+seasonValue(data.players.length)+(m.leagues&&!m.aggregation?' fichas':' jugadores');
     $('#active-source').textContent = isLeagueGroup()?'FotMob':primarySource(); $('#active-source').href = GradaSecurity.sourceURL(isLeagueGroup()?'FotMob':primarySource(),currentLeague); $('#secondary-source').hidden = !isCombined(); $('#secondary-source a').href=GradaSecurity.sourceURL('ESPN',currentLeague); $('#fotmob-source').hidden=primarySource()==='FotMob'||!m.sources?.FotMob; $('#fotmob-source a').href=GradaSecurity.sourceURL('FotMob',currentLeague);
-    $('#coverage-details').hidden = !isCombined(); $('#coverage-notes').textContent = isCombined()?m.notes:'';
-    if (isCombined()) $('#data-status').textContent = m.competition+' '+m.season+' · '+m.source+' · '+m.imported_matches+'/'+m.available_matches+' partidos del catálogo '+(m.catalog_source||m.primary_source)+'. '+m.combination.matched_players+'/'+data.players.length+' jugadores complementados. Prioridad '+Object.keys(m.sources).join(' → ')+'; coincidencias inequívocas. Capturas: '+Object.entries(m.sources).map(([name,meta])=>name+' '+new Intl.DateTimeFormat('es-ES',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Madrid'}).format(new Date(meta.imported_at))+' (Madrid)').join('; ')+'.';
-    if(isLeagueGroup()){$('#data-status').textContent=m.competition+' · '+m.leagues.length+'/'+m.expected_leagues+' competiciones disponibles · '+data.players.length+' jugadores. Scores con referencia común de las ligas cargadas. xG/xA conservan el modelo de su fuente; consulta los detalles de cobertura.';$('#coverage-notes').textContent=m.notes+' '+m.leagues.map(l=>l.name+': '+Object.entries(l.sources).map(([s,m])=>s+' '+new Intl.DateTimeFormat('es-ES',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Madrid'}).format(new Date(m.imported_at))).join(', ')).join('; ');}
+    $('#coverage-details').hidden=!isCombined();
+    const dates=items=>Object.entries(items||{}).map(([name,meta])=>name+' '+(Number.isFinite(Date.parse(meta.imported_at))?GradaHistory.date(meta.imported_at):'sin fecha')).join(', ');
+    const sources=m.leagues?m.leagues.map(l=>l.name+' · '+l.imported_matches+' partidos · '+dates(l.sources)).join('. '):dates(m.sources);
+    $('#coverage-notes').textContent=[m.season,sources,m.notes].filter(Boolean).join('. ');
     if(currentLeague==='custom'&&!m.expected_leagues)$('#data-status').textContent='Selecciona una o más ligas para ver las estadísticas.';
-  } else { $('.scope').textContent = 'Sin datos importados'; $('#data-status').textContent = 'Cargando capturas verificadas de las ligas combinadas…'; }
+  } else { $('.scope').textContent = 'Sin datos importados'; $('#data-status').textContent = 'Cargando datos…'; }
   updateRefreshButton();
   renderTerms(); navigate(view,false,true);
 }
@@ -746,6 +764,7 @@ function updateLeagueOptions(){
 }
 
 function activateLeague(id){
+  if(id!==currentLeague&&!refreshing){$('#refresh-status').textContent='';$('#refresh-report').hidden=true;}
   if(GradaLeagues.group(id)){
     if(!datasets.size&&id==='all')return;currentLeague=id;combinedData=groupData(id);
   }else{
@@ -771,10 +790,9 @@ async function readProvider(key,league){
   return GradaFotmob.validate(GradaProfiles.apply(data,profiles,datasets.get(league.id)?.fotmob));
 }
 function showRefreshReport(outcomes,ids){
-  let changed=0,added=0,removed=0;
   const rows=ids.map(id=>{
     const outcome=outcomes.find(o=>o.id===id),report=outcome.report,league=GradaLeagues.get(id);
-    const count=report.players.added.length+report.players.modified.length;changed+=count;added+=report.players.added.length;removed+=report.players.removed.length;
+    const count=report.players.added.length+report.players.modified.length;
     const coverage=report.sources.map(s=>esc(GradaRefresh.names[s.key])+': '+(s.matches===null?'sin recuento':s.matches+' partidos')+(s.coverageDelta?'<small>'+esc((s.coverageDelta>0?'+':'')+s.coverageDelta)+' en cobertura</small>':'')).join('<br>')||'Se conserva la cobertura anterior';
     const matchDetails=report.sources.filter(s=>s.matchesChanged).map(s=>{
       const matches=s.matchesChanged,items=[...matches.added.map(m=>({m,new:true})),...matches.modified.map(m=>({m,new:false}))];
@@ -782,16 +800,21 @@ function showRefreshReport(outcomes,ids){
     }).join('');
     const playerDetails=count?'<details><summary>Ver '+count+' jugadores con cambios</summary><ul class="refresh-items">'+[...report.players.added.map(p=>({p,new:true})),...report.players.modified.map(p=>({p,new:false}))].sort((a,b)=>a.p.name.localeCompare(b.p.name,'es')).map(({p,new:isNew})=>'<li>'+esc(p.name)+' · '+esc(p.team)+(isNew?' · nuevo':' · modificado')+'</li>').join('')+'</ul></details>':'';
     const profileDetails=report.sources.filter(s=>s.profiles).map(s=>'<p>Fichas FotMob verificadas: '+esc(s.profiles.matched)+'/'+esc(s.profiles.requested)+'.'+(s.profiles.matched<s.profiles.requested?' Se conservan los datos anteriores donde no hay ficha válida.':'')+'</p>').join('');
-    return '<tr><th scope="row">'+esc(league.name)+'</th><td>'+count+' ('+report.players.added.length+' nuevos)'+(report.players.removed.length?'<small>'+report.players.removed.length+' retirados</small>':'')+'</td><td>'+coverage+'</td></tr><tr class="refresh-detail"><td colspan="3">'+playerDetails+matchDetails+profileDetails+(!report.sources.some(s=>s.matchesChanged)?'<p>Sin registros por partido en las fuentes validadas; no se puede identificar qué encuentros cambiaron.</p>':'')+'</td></tr>';
+    const failures=outcome.failed.map(key=>GradaRefresh.names[key]).join(', ');
+    const matchInfo=report.sources.length?GradaRefresh.matchText(report.matches):'Sin actualizar';
+    const note=failures?'<small>Datos anteriores de '+esc(failures)+'</small>':'';
+    return '<tr><th scope="row">'+esc(league.name)+'<small>'+esc(matchInfo)+'</small>'+note+'</th><td>'+count+' ('+report.players.added.length+' nuevos)'+(report.players.removed.length?'<small>'+report.players.removed.length+' retirados</small>':'')+'</td><td>'+coverage+'</td></tr><tr class="refresh-detail"><td colspan="3">'+playerDetails+matchDetails+profileDetails+(!report.sources.some(s=>s.matchesChanged)?'<p>Solo hay totales de temporada.</p>':'')+'</td></tr>';
   }).join('');
-  $('#refresh-report-body').innerHTML='<p>Jugadores con cambios compara sus datos con los anteriores; una nueva fecha de consulta no cuenta como cambio. Partidos cubiertos indica el total de temporada por fuente, sin sumar proveedores. Los partidos actualizados se identifican solo cuando hay registros por encuentro.</p><div class="tablewrap"><table><thead><tr><th>Liga</th><th>Jugadores con cambios</th><th>Partidos cubiertos · fuente</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
-  $('#refresh-report').hidden=false;$('#refresh-report').open=true;
-  return 'Jugadores con cambios: '+changed+' ('+added+' nuevos). '+(removed?'Retirados: '+removed+'. ':'');
+  const checked=outcomes.reduce((n,o)=>n+o.checked.length,0);
+  const total=ids.reduce((n,id)=>n+GradaRefresh.refreshSources(GradaLeagues.get(id)).length,0);
+  $('#refresh-report-body').innerHTML='<p>Fuentes consultadas: '+checked+'/'+total+'. Cada jugador cuenta una vez por competición. Los partidos cubiertos son el total de la temporada.</p><div class="tablewrap"><table><thead><tr><th>Competición</th><th>Jugadores con cambios</th><th>Partidos por fuente</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+  $('#refresh-report').hidden=false;$('#refresh-report').open=false;
+  return GradaRefresh.summary(outcomes);
 }
 async function refreshData(){
   if(refreshing||loadingCaptures||!loaded)return;
   const scope=currentLeague,ids=availableLeagueIds();if(!ids.length)return;
-  refreshing=true;updateLeagueOptions();$('#refresh-report').hidden=true;updateRefreshButton();renderDataDates();
+  refreshing=true;updateLeagueOptions();$('#refresh-report').hidden=true;$('#history-save-status').textContent='';updateRefreshButton();renderDataDates();
   const outcomes=[];let cursor=0,finishedSources=0;
   const sourceTotal=ids.reduce((n,id)=>n+GradaRefresh.refreshSources(GradaLeagues.get(id)).length,0);
   loadingProgress('Actualizando datos',0,sourceTotal,'Consultando fuentes verificadas…');await paintLoadingProgress();
@@ -810,13 +833,13 @@ async function refreshData(){
   }}
   try{
     await Promise.all(Array.from({length:Math.min(2,ids.length)},worker));
-    loadingProgress('Preparando rankings y scores',sourceTotal,sourceTotal,'Aplicando las capturas verificadas…');await paintLoadingProgress();
+    loadingProgress('Preparando rankings y scores',sourceTotal,sourceTotal,'Calculando scores…');await paintLoadingProgress();
     if(outcomes.length)activateLeague(scope);
-    const checked=outcomes.reduce((n,o)=>n+o.checked.length,0),total=ids.reduce((n,id)=>n+GradaRefresh.refreshSources(GradaLeagues.get(id)).length,0),failed=outcomes.flatMap(o=>o.failed.map(key=>GradaLeagues.get(o.id).name+' · '+GradaRefresh.names[key]));
     const summary=showRefreshReport(outcomes,ids);
-    if(checked)historyNeedsCapture=true;
+    if(outcomes.some(o=>o.checked.length))historyNeedsCapture=true;
     const historyMessage=await saveRefreshHistory();
-    $('#refresh-status').textContent='Actualización finalizada. '+summary+'Fuentes consultadas: '+checked+'/'+total+'. '+(checked?'Datos combinados y scores recalculados. ':'')+(failed.length?'Se conservan las capturas anteriores de '+failed.join('; ')+'. ':'')+'Cada fuente mantiene su fecha. '+(syncIssues.size?'No se han sincronizado algunas competiciones; el histórico espera a la sincronización. Usa Reintentar para compartirlas con tus otros dispositivos.':'Capturas sincronizadas entre tus dispositivos.')+(outcomes.some(o=>!o.saved)?' No se pudo guardar algún respaldo local.':'')+historyMessage;
+    const backupWarning=outcomes.some(o=>!o.saved)?' No se guardó alguna copia local.':'';
+    $('#refresh-status').textContent=summary+backupWarning+(historyNeedsCapture?historyMessage:'');
   }finally{refreshing=false;updateLeagueOptions();updateRefreshButton();renderDataDates();finishLoadingProgress('Actualización finalizada',syncIssues.size?loadingSummary():outcomes.some(o=>o.failed.length)?'Algunas fuentes no respondieron; se conservan sus capturas anteriores.':loadIssues.size?'Quedan ligas pendientes de carga.':'');}
 }
 const terms = [
@@ -968,7 +991,7 @@ async function loadLeagues(ids){
   if(loadingCaptures||refreshing)return;
   loadingCaptures=true;initialLoadsComplete=false;updateLeagueOptions();updateRefreshButton();
   const results=new Map();let cursor=0,done=0;
-  loadingProgress('Cargando competiciones',0,ids.length,'Verificando las capturas disponibles…');await paintLoadingProgress();
+  loadingProgress('Cargando competiciones',0,ids.length,'Comprobando datos…');await paintLoadingProgress();
   async function worker(){while(cursor<ids.length){
     const id=ids[cursor++],league=GradaLeagues.get(id);
     try{const result=await loadLeague(league);results.set(id,result.state);if(result.fallbacks.length)loadIssues.set(id,{backup:true,text:result.fallbacks.join(', ')});else loadIssues.delete(id);}
@@ -977,7 +1000,7 @@ async function loadLeagues(ids){
   }}
   try{
     await Promise.all(Array.from({length:Math.min(6,ids.length)},worker));
-    loadingProgress('Preparando rankings y scores',done,ids.length,'Comprobaciones terminadas; calculando la referencia común…');await paintLoadingProgress();
+    loadingProgress('Preparando rankings y scores',done,ids.length,'Calculando scores…');await paintLoadingProgress();
     for(const [id,state]of results)datasets.set(id,state);
   }finally{loadingCaptures=false;initialLoadsComplete=true;updateLeagueOptions();updateRefreshButton();}
 }
@@ -1056,7 +1079,7 @@ async function start(){
     const summary=loadingSummary();finishLoadingProgress(datasets.size+'/'+GradaLeagues.list().length+' competiciones disponibles',summary);
     if(!loaded)$('#data-status').textContent='No se han podido cargar capturas combinadas válidas. Puedes reintentar las ligas pendientes. '+summary;
     else if(summary)$('#refresh-status').textContent=summary;
-    else if(!publishedCapture)$('#refresh-status').textContent='Datos sincronizados entre tus dispositivos.';
+    else $('#refresh-status').textContent='';
     if(loaded&&publishedCapture)$('#refresh-status').textContent+=' Estás viendo las capturas de esta publicación. Tus datos guardados se conservan; recargar sin «datos=publicados» vuelve a usarlos.';
     if(!(await cleaned))$('#refresh-status').textContent+=' No se pudieron eliminar algunos datos guardados de ligas retiradas en este navegador.';
     if(loaded&&!publishedCapture)void scoreHistory.initialize();

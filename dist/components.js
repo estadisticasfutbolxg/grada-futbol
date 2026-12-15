@@ -79,7 +79,75 @@
     }).join('');
     const rings=[.25,.5,.75,1].map(v=>'<circle cx="'+cx+'" cy="'+cy+'" r="'+Math.sqrt(inner*inner+(outer*outer-inner*inner)*v)+'"/>').join('');
     const cards=pieces.map(p=>'<li><svg class="score-swatch" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="5" fill="'+p.color+'"/></svg><div><b>'+esc(p.label)+'</b><span>Peso '+format(p.weight*100)+' % · aporta '+new Intl.NumberFormat('es-ES',{maximumFractionDigits:4}).format(p.contribution)+'</span></div></li>').join('');
-    return '<div class="score-weighted"><div class="score-graphic-heading"><span>ASÍ SE FORMA SU SCORE</span><p>Cada porción es una medida de su perfil.</p></div><svg class="score-ring" viewBox="0 0 420 400" role="img" aria-label="Aportaciones al score. El ancho indica el peso; el área coloreada respecto al anillo completo equivale al score."><g class="score-ring-grid">'+rings+'</g>'+paths+'<circle class="score-ring-center" cx="'+cx+'" cy="'+cy+'" r="'+(inner-2)+'"/><text class="score-ring-value" x="'+cx+'" y="'+(cy-1)+'" text-anchor="middle">'+new Intl.NumberFormat('es-ES',{minimumFractionDigits:3,maximumFractionDigits:3}).format(profile.score)+'</text><text class="score-ring-caption" x="'+cx+'" y="'+(cy+17)+'" text-anchor="middle">SCORE</text></svg><p class="score-graphic-note">Porción más ancha: mayor peso. Más área coloreada: mayor aportación. Incluye el ajuste por juego limpio. Los ejes no ofensivos comparten parte de su aporte con los vecinos.</p><ul class="score-breakdown">'+cards+'</ul></div>';
+    return '<div class="score-weighted"><div class="score-graphic-heading"><span>ASÍ SE FORMA SU SCORE</span><p>Cada porción es una medida de su perfil.</p></div><svg class="score-ring" viewBox="0 0 420 400" role="img" aria-label="Aportaciones al score. El ancho indica el peso; el área coloreada respecto al anillo completo equivale al score."><g class="score-ring-grid">'+rings+'</g>'+paths+'<circle class="score-ring-center" cx="'+cx+'" cy="'+cy+'" r="'+(inner-2)+'"/><text class="score-ring-value" x="'+cx+'" y="'+(cy-1)+'" text-anchor="middle">'+new Intl.NumberFormat('es-ES',{minimumFractionDigits:3,maximumFractionDigits:3}).format(profile.score)+'</text><text class="score-ring-caption" x="'+cx+'" y="'+(cy+17)+'" text-anchor="middle">SCORE</text></svg><details><summary>Pesos y aportaciones</summary><p class="score-graphic-note">Porción más ancha: mayor peso. Más área coloreada: mayor aportación. Incluye el ajuste por juego limpio. Los ejes no ofensivos comparten parte de su aporte con los vecinos.</p><ul class="score-breakdown">'+cards+'</ul></details></div>';
+  }
+  // The radar already orients each percentile so higher always means better.
+  const traits={
+    goals:['Está entre quienes más goles marcan','Marca menos goles que la mayoría'],
+    assists:['Destaca dando asistencias','Da pocas asistencias'],
+    xg:['Genera mucho peligro con sus tiros','Genera poco peligro con sus tiros'],
+    xa:['Crea ocasiones de mucho peligro','Sus pases generan poco peligro'],
+    shots:['Está entre quienes más tiran','Tira poco'],
+    shotsOnTargetPer90:['Está entre quienes más tiran a puerta','Tira poco a puerta'],
+    dribblesPer90:['Está entre quienes más regates completan','Completa pocos regates'],
+    conversion:['Aprovecha muy bien sus tiros','Puede mejorar la definición'],
+    keypasses:['Destaca por sus pases clave','Da pocos pases clave'],
+    accuracy:['Destaca por la precisión de sus pases','Puede mejorar la precisión de sus pases'],
+    completedPer90:['Está entre quienes más pases completan','Completa pocos pases'],
+    passes:['Participa mucho en la circulación del balón','Interviene poco en la circulación del balón'],
+    longBallsPer90:['Destaca por sus pases largos precisos','Completa pocos pases largos'],
+    lineBreakingPasses:['Destaca por sus pases que rompen líneas','Da pocos pases que rompen líneas'],
+    progressive:['Destaca por sus pases hacia delante','Da pocos pases progresivos'],
+    recoveries:['Está entre quienes más balones recuperan','Recupera pocos balones'],
+    tackles:['Destaca por sus entradas','Hace pocas entradas'],
+    interceptions:['Está entre quienes más pases interceptan','Intercepta pocos pases'],
+    clearances:['Destaca por sus despejes','Hace pocos despejes'],
+    blocks:['Destaca por sus bloqueos','Hace pocos bloqueos'],
+    chancesCreated:['Está entre quienes más ocasiones crean','Crea pocas ocasiones'],
+    bigChancesCreated:['Genera muchas ocasiones claras','Genera pocas ocasiones claras'],
+    savepct:['Para un alto porcentaje de los tiros a puerta','Puede mejorar su porcentaje de paradas'],
+    savesPerMatch:['Está entre quienes más paradas hacen por partido','Hace pocas paradas por partido'],
+    concededPerMatch:['Está entre quienes menos goles reciben por partido','Recibe más goles por partido que la mayoría'],
+    cleanPerMatch:['Deja la portería a cero con frecuencia','Pocas veces deja la portería a cero'],
+    psxgEfficiency:['Destaca ante tiros a puerta difíciles','Su eficacia ante los tiros a puerta está entre las más bajas'],
+    prevented:['Destaca por los goles que evita','Evita menos goles que la mayoría'],
+    highClaims:['Destaca atrapando balones aéreos','Atrapa pocos balones aéreos'],
+    sweeperActions:['Interviene mucho fuera del área','Interviene poco fuera del área']
+  };
+  function extremes(rows){
+    const sorted=rows.filter(a=>Number.isFinite(a.percentile)).sort((a,b)=>b.percentile-a.percentile);
+    return [sorted.find(a=>a.percentile>=75),sorted.at(-1)?.percentile<=25?sorted.at(-1):null];
+  }
+  function playerSummary(profile,minutesPlayed){
+    if(!Number.isFinite(profile?.score)){
+      const minutes=profile?.scoreSample?.minutes??profile?.scoreRecord?.minutes??minutesPlayed;
+      if(Number.isFinite(minutes)&&minutes<root.GradaRadar.minimumScoreMinutes)return 'Le faltan '+(root.GradaRadar.minimumScoreMinutes-minutes)+' min para llegar al mínimo del score.';
+      return 'Faltan datos para calcular el score.';
+    }
+    const rows=(profile.displayAxes||profile.axes||[]).filter(a=>traits[a.key]&&a.referenceCount>=10&&Number.isFinite(a.value));
+    if(!rows.length)return '';
+    const [high,low]=extremes(rows);
+    return [high&&traits[high.key][0],low&&traits[low.key][1]].filter(Boolean).map(s=>s+'.').join(' ')||'Sus cifras están en la zona media de su posición.';
+  }
+  function teamSummary(model,team){
+    const peers=model.data.teams.filter(t=>t.league_key===team.league_key);
+    const lines={POR:'la portería',DEF:'la defensa',MED:'el centro del campo',DEL:'la delantera'};
+    const rows=[];
+    for(const [key,label] of Object.entries(lines)){
+      const scores=model.units.get(key)?.teams;
+      const value=t=>scores?.get(String(t.id))?.area;
+      const sample=peers.map(value).filter(Number.isFinite);
+      if(sample.length>=5&&Number.isFinite(value(team)))rows.push({label,percentile:root.GradaRadar.percentile(value(team),sample)});
+    }
+    if(!rows.length)return '';
+    const [high,low]=extremes(rows);
+    if(high&&low)return 'Destaca por '+high.label+', pero '+low.label+' tiene margen de mejora.';
+    if(high)return 'Destaca por '+high.label+'.';
+    if(low)return 'Tiene margen de mejora en '+low.label+'.';
+    return 'Sus líneas están en la zona media de la competición.';
+  }
+  function insight(text,reference,name=''){
+    return text?'<div class="score-insight">'+(name?'<b>'+esc(name)+'</b>':'')+'<p>'+esc(text)+'</p>'+(reference?'<small>'+esc(reference)+'</small>':'')+'</div>':'';
   }
   function radar(record,players,metadata,cachedProfile) {
     const profile = cachedProfile || root.GradaRadar.profile(record,players);
@@ -108,15 +176,15 @@
     const weighted=teamMean?'':scoreGraphic(profile);
     const areaText=profile.score===null?'—':new Intl.NumberFormat('es-ES',{minimumFractionDigits:3,maximumFractionDigits:3}).format(profile.score);
     return '<figure class="radar-card"><figcaption>'+esc(profile.profileLabel||record.pos)+(teamMean?' · medias por minutos':' · pesos y aportaciones')+'</figcaption>'+(weighted?weighted+'<details><summary>Radar descriptivo · perfil completo en percentiles</summary>'+svg+'</details>':svg)+
-      '<div class="radar-area"><span>'+(teamMean?'Score de equipo · 0–1':'Score de jugador · 0–1')+'</span><strong>'+areaText+'</strong></div><p class="sub">'+(teamMean?'Score general = promedio de los scores finales de todos sus jugadores ponderado por minutos. Cada eje muestra el promedio de esa posición.':(profile.attack?'El radar descriptivo muestra el perfil completo. El gráfico ponderado representa los pesos vigentes. El score combina el área de los ejes no ofensivos con el bloque ofensivo, contado una sola vez. ':'El gráfico ponderado descompone el score actual; el radar descriptivo conserva los percentiles originales. ')+'Juego limpio ajusta esa base cuando hay datos verificados. '+(profile.score===null?esc(root.GradaRadar.explain(profile)):'Mismo score en tablas, fichas y rankings. Los ceros publicados se incluyen.'))+'</p>'+(teamMean?'':attackNote(scoreRecord,metadata,profile)+fairPlayNote(scoreRecord,metadata,profile))+
+      '<div class="radar-area"><span>'+(teamMean?'Score de equipo · 0–1':'Score de jugador · 0–1')+'</span><strong>'+areaText+'</strong></div><details><summary>Cómo se calcula</summary><p class="sub">'+(teamMean?'Score general = promedio de los scores finales de todos sus jugadores ponderado por minutos. Cada eje muestra el promedio de esa posición.':(profile.attack?'El radar descriptivo muestra el perfil completo. El gráfico ponderado representa los pesos vigentes. El score combina el área de los ejes no ofensivos con el bloque ofensivo, contado una sola vez. ':'El gráfico ponderado descompone el score actual; el radar descriptivo conserva los percentiles originales. ')+'Juego limpio ajusta esa base cuando hay datos verificados. '+(profile.score===null?esc(root.GradaRadar.explain(profile)):'Mismo score en tablas, fichas y rankings. Los ceros publicados se incluyen.'))+'</p>'+(teamMean?'':attackNote(scoreRecord,metadata,profile)+fairPlayNote(scoreRecord,metadata,profile))+
       (profile.displayMissingAxes?.length?'<p class="sub">Sin muestra suficiente para dibujar: '+profile.displayMissingAxes.map(key=>esc(root.GradaRadar.axis(key)?.label||key)).join(', ')+'.</p>':'')+
       '<p class="sub">Referencia: '+esc(profile.referenceRule)+'. '+(teamMean?'Pesos: minutos publicados de cada jugador; cobertura y contribuciones en la ficha.':'Volúmenes por 90 o por PJ, según el eje.'+(axes.some(a=>a.lowerBetter)?' En goles y xG recibidos, menos es mejor.':'')+' Es rendimiento estadístico, no una valoración física.')+'</p>'+
-      '<details><summary>Ver valores y procedencia</summary><ul>'+axes.map(a=>{const info=teamMean?null:provenance(scoreRecord,a.key,metadata,root.GradaRadar.axis(a.key)?.unit);return '<li>'+esc(a.label)+': <b>'+format(a.value)+'</b>'+(teamMean?' · '+a.referenceCount+' jugadores ponderados':' · P'+Math.round(a.percentile)+' · '+a.referenceCount+' referencias · '+esc(info?.source||metadata.source))+'</li>';}).join('')+'</ul></details></figure>';
+      '</details><details><summary>Ver valores y procedencia</summary><ul>'+axes.map(a=>{const info=teamMean?null:provenance(scoreRecord,a.key,metadata,root.GradaRadar.axis(a.key)?.unit);return '<li>'+esc(a.label)+': <b>'+format(a.value)+'</b>'+(teamMean?' · '+a.referenceCount+' jugadores ponderados':' · P'+Math.round(a.percentile)+' · '+a.referenceCount+' referencias · '+esc(info?.source||metadata.source))+'</li>';}).join('')+'</ul></details></figure>';
   }
   function squadArea(summary,{title='Score de equipo · ponderado por minutos',population='jugadores',note='Promedio ponderado: Σ(score × minutos) / Σ(minutos). Solo cuentan scores válidos con minutos positivos. Entre 0 y 1.'}={}){
     if(!summary)return '';
     const fixed=new Intl.NumberFormat('es-ES',{minimumFractionDigits:3,maximumFractionDigits:3}),value=n=>n===null?'—':fixed.format(n);
-    return '<section class="squad-area"><h2>'+esc(title)+'</h2><strong>'+value(summary.area)+'</strong><p>'+summary.validPlayers+' / '+summary.totalPlayers+' '+esc(population)+' ponderados · '+summary.missingPlayers+' pendientes · '+new Intl.NumberFormat('es-ES').format(summary.minutes)+' minutos utilizados.'+(summary.unclassifiedPlayers?' '+summary.unclassifiedPlayers+' centrocampistas sin perfil verificable.':'')+' '+esc(note)+'</p><details><summary>Ver pesos y contribuciones</summary><p>Score individual · minutos · peso · contribución al score del equipo. Cálculo con precisión completa.</p><ul class="squad-contributions">'+summary.players.map(p=>'<li><span>'+esc(p.name)+' <small>'+esc(p.pos)+(p.scoreProfileLabel&&p.scoreProfile!==p.pos?' · '+esc(p.scoreProfileLabel):'')+(p.minutesSource?' · '+esc(p.minutesSource):'')+'</small><small class="weight-detail">'+(p.included?value(p.area)+' · '+p.minutes+' min · '+new Intl.NumberFormat('es-ES',{maximumFractionDigits:1}).format(p.weight*100)+' % · aportación '+value(p.contribution):p.area===null?'Score pendiente':'Minutos positivos no disponibles')+'</small></span></li>').join('')+'</ul></details></section>';
+    return '<section class="squad-area"><h2>'+esc(title)+'</h2><strong>'+value(summary.area)+'</strong><p>'+summary.validPlayers+' / '+summary.totalPlayers+' '+esc(population)+' ponderados · '+summary.missingPlayers+' pendientes · '+new Intl.NumberFormat('es-ES').format(summary.minutes)+' minutos utilizados.'+(summary.unclassifiedPlayers?' '+summary.unclassifiedPlayers+' centrocampistas sin perfil verificable.':'')+'</p><details><summary>Ver pesos y contribuciones</summary><p>'+esc(note)+'</p><p>Score individual · minutos · peso · contribución al score del equipo. Cálculo con precisión completa.</p><ul class="squad-contributions">'+summary.players.map(p=>'<li><span>'+esc(p.name)+' <small>'+esc(p.pos)+(p.scoreProfileLabel&&p.scoreProfile!==p.pos?' · '+esc(p.scoreProfileLabel):'')+(p.minutesSource?' · '+esc(p.minutesSource):'')+'</small><small class="weight-detail">'+(p.included?value(p.area)+' · '+p.minutes+' min · '+new Intl.NumberFormat('es-ES',{maximumFractionDigits:1}).format(p.weight*100)+' % · aportación '+value(p.contribution):p.area===null?'Score pendiente':'Minutos positivos no disponibles')+'</small></span></li>').join('')+'</ul></details></section>';
   }
-  root.GradaComponents = {provenance,sourceMark,radar,squadArea,fairPlayNote};
+  root.GradaComponents = {playerSummary,teamSummary,insight,provenance,sourceMark,radar,squadArea,fairPlayNote};
 })(window);

@@ -53,6 +53,43 @@
   return {added,modified,removed:[...old.values()]};
  }
  function matchCount(data){const n=data?.metadata?.imported_matches;return Number.isInteger(n)&&n>=0?n:null;}
+ function matchSummary(sources,catalog){
+  // Count one provider per competition. Season totals cannot identify corrections.
+  const detailed=sources.find(s=>s.matchesChanged);
+  if(detailed){
+   const {added,modified,removed}=detailed.matchesChanged;
+   return {type:'changed',count:added.length+modified.length,removed:removed.length};
+  }
+  const available=sources.filter(s=>s.matches!==null);
+  const primary=available.find(s=>names[s.key]===catalog)||available[0];
+  if(!primary)return null;
+  if(primary.coverageDelta>0)return {type:'more',count:primary.coverageDelta};
+  if(primary.coverageDelta<0)return {type:'less',count:-primary.coverageDelta};
+  return {type:'covered',count:primary.matches,unchanged:primary.coverageDelta===0};
+ }
+ function matchText(item){
+  if(!item)return 'Partidos sin recuento';
+  const n=item.count,singular=n===1;
+  const suffix={more:'más',less:'menos',changed:singular?'actualizado':'actualizados',covered:singular?'cubierto':'cubiertos'};
+  return n+(singular?' partido ':' partidos ')+suffix[item.type]+(item.removed?' · '+item.removed+(item.removed===1?' retirado':' retirados'):'');
+ }
+ function summary(outcomes){
+  const valid=outcomes.filter(o=>o.report.sources.length);
+  if(!valid.length)return 'Sin actualizar. Se conservan los datos anteriores.';
+  const count=valid.reduce((sum,o)=>sum+o.report.players.added.length+o.report.players.modified.length,0);
+  const removed=valid.reduce((sum,o)=>sum+o.report.players.removed.length,0);
+  const single=outcomes.length===1;
+  const players=single?(count===1?'1 jugador actualizado':count+' jugadores actualizados'):(count===1?'1 ficha actualizada':count+' fichas actualizadas');
+  const label=single?leagues.get(valid[0].id).name:valid.length+'/'+outcomes.length+' competiciones';
+  const matches=valid.map(o=>o.report.matches);
+  const same=matches.every(m=>m&&m.type===matches[0]?.type);
+  const growth=matches.every(m=>m?.type==='more'||m?.unchanged);
+  const change=matches.filter(m=>m?.type==='more').reduce((n,m)=>n+m.count,0);
+  let total=null;
+  if(same)total=matchText({type:matches[0].type,count:matches.reduce((n,m)=>n+m.count,0),removed:matches.reduce((n,m)=>n+(m.removed||0),0)});
+  else if(growth)total=matchText({type:'more',count:change});
+  return [label,total||(!single?'Partidos en el desglose':'Partidos sin recuento'),players,removed?removed+(removed===1?' baja':' bajas'):''].filter(Boolean).join(' · ');
+ }
  function report(before,result){
   const after=result.state,accepted=result.checked.length>0;
   const players=changes(before.combined?.players||[],accepted?after.combined?.players||[]:before.combined?.players||[],playerValues);
@@ -63,7 +100,7 @@
     matchesChanged:detailed?changes(before[key]?.matches||[],data.matches):null,
     profiles:key==='fotmob'?data.metadata.profile_enrichment||null:null};
   });
-  return {players,sources};
+  return {players,sources,matches:matchSummary(sources,after.combined?.metadata?.catalog_source||'FotMob')};
  }
  async function loadProfiles(data,league,{fetchImpl=fetch,onProgress=()=>{}}={}){
   const found=new Array(data.players.length),size=profiles.batchSize,fallback=[];
@@ -134,5 +171,5 @@
   }
   return {get:(league,key)=>operation('readonly',league+'|'+key),set:(league,key,value)=>operation('readwrite',league+'|'+key,value),prune};
  }
- const api={sources,refreshSources,names,validate,selectCapture,refresh,report,captureStore,loadProfiles};if(node)module.exports=api;else root.GradaRefresh=api;
+ const api={sources,refreshSources,names,validate,selectCapture,refresh,report,summary,matchText,captureStore,loadProfiles};if(node)module.exports=api;else root.GradaRefresh=api;
 })(typeof window==='object'?window:globalThis);

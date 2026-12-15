@@ -27,3 +27,16 @@ test('failed sources do not count retained players or matches as refreshed, and 
  r=refresh.report(before,result(before,['espn']));assert.equal(r.sources[0].matches,null);assert.equal(r.sources[0].coverageDelta,null);
  const after={combined:{players:[]},espn:before.espn};assert.equal(refresh.report(before,result(after,['espn'])).players.removed.length,1);
 });
+
+test('short refresh messages distinguish individual updates from aggregate coverage and never sum providers',()=>{
+ const before={combined:{players:[row('1')]},fotmob:source([],[],129),espn:source([],[],129)};
+ const after={combined:{players:[row('1',3)]},fotmob:source([],[],132),espn:source([],[],132)};
+ const one={id:'laliga',report:refresh.report(before,result(after))};
+ const two={id:'premier-league',report:refresh.report(before,result(before))};
+ assert.equal(refresh.summary([one]),'LaLiga · 3 partidos más · 1 jugador actualizado');
+ assert.match(refresh.summary([two]),/129 partidos cubiertos · 0 jugadores actualizados/);
+ assert.equal(refresh.summary([one,two]),'2/2 competiciones · 3 partidos más · 1 ficha actualizada');
+ assert.equal(refresh.matchText({type:'changed',count:1}),'1 partido actualizado');
+ assert.match(refresh.summary([{id:'laliga',report:refresh.report(before,result(after,[]))}]),/Sin actualizar/);
+ assert.equal(refresh.matchText(null),'Partidos sin recuento');
+});
