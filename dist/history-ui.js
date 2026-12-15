@@ -90,7 +90,7 @@
      H.validate(snapshot);pending.push(snapshot);if(initial)initialPending.add(snapshot.id);
     }
     while(pending.length){const snapshot=pending[0];await request('/api/history',{method:'POST',headers:{'Content-Type':'application/json',...(initialPending.has(snapshot.id)?{'X-Grada-History-Initialize':'1'}:{})},body:JSON.stringify(snapshot)});initialPending.delete(snapshot.id);pending.shift();}
-    await load();if(isVisible())await open();get('history-save-status').textContent='Histórico guardado en la web. Las variaciones comparan con el registro anterior.';return true;
+    await load();if(isVisible())await open();get('history-save-status').textContent='Histórico guardado.';return true;
    }catch(error){message(error.message);get('history-save-status').textContent='No se pudo guardar el histórico. Reintenta en Evolución sin cerrar esta pestaña; los datos actuales se conservan.';get('history-retry').hidden=false;return false;}
    finally{working=false;get('history-save-current').disabled=false;}
   }

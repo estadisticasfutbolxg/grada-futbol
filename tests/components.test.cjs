@@ -32,3 +32,27 @@ test('contribution ring labels each slice, keeps exact coloured annular areas an
  for(const sector of sectors){const group=new RegExp('<g class="score-sector" data-score-key="'+sector.key+'"[\\s\\S]*?<\\/g>').exec(html)?.[0];assert(group,sector.key);assert(group.includes('score-sector-name'));assert(group.includes('<tspan'));assert(group.includes('<title>'));const radius=/data-score-radius="([^"]+)"/.exec(group)?.[1];const contribution=radius?sector.weight*(Number(radius)**2-43**2)/(100**2-43**2):0;assert(Math.abs(contribution-sector.contribution)<1e-12);}
  assert.equal((html.match(/<g class="score-sector"/g)||[]).length,sectors.length);
 });
+
+test('short player insights use oriented percentiles, retain zeros and respect minimum samples',()=>{
+ const summarize=root.GradaComponents.playerSummary;
+ const axis=(key,percentile,value=1)=>({key,value,percentile,referenceCount:50});
+ const player={score:.61,displayAxes:[axis('accuracy',19),axis('dribblesPer90',92),axis('goals',50)]};
+ assert.equal(summarize(player),'Está entre quienes más regates completan. Puede mejorar la precisión de sus pases.');
+ const keeper={score:.55,displayAxes:[{...axis('concededPerMatch',90,0),lowerBetter:true},axis('savepct',51),axis('goals',99,null)]};
+ assert.equal(summarize(keeper),'Está entre quienes menos goles reciben por partido.');
+ assert.equal(summarize({score:0,axes:[axis('shots',0,0)]}),'Tira poco.');
+ assert.equal(summarize({score:null},180),'Le faltan 20 min para llegar al mínimo del score.');
+ assert.equal(summarize({score:.4,axes:[{...axis('goals',99),referenceCount:3}]}),'');
+ assert.match(summarize({score:.4,axes:[axis('accuracy',50)]}),/zona media/);
+});
+
+test('team summaries compare each line with the same line in the same league only',()=>{
+ const teams=Array.from({length:20},(_,i)=>({id:String(i),league_key:i<5?'laliga':'premier-league'}));
+ const line=values=>({teams:new Map(teams.map((t,i)=>[t.id,{area:i<5?values[i]:.99}]))});
+ const units=new Map([['MED',line([.44,.43,.42,.41,.4])],['DEF',line([.6,.7,.8,.9,.95])],['DEL',line([null,.5,.5,.5,.5])]]);
+ const model={data:{teams},units},summary=root.GradaComponents.teamSummary;
+ assert.equal(summary(model,teams[0]),'Destaca por el centro del campo, pero la defensa tiene margen de mejora.');
+ assert.match(summary(model,teams[2]),/zona media/);
+ assert.equal(summary({data:{teams:teams.slice(0,4)},units},teams[0]),'');
+ assert.doesNotMatch(root.GradaComponents.insight('A','B','<img>'),/<img>/);
+});
