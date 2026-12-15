@@ -10,13 +10,41 @@
  const clubCache=new WeakMap(),alphabet=new Intl.Collator('es',{sensitivity:'base',numeric:true});
  const sourceOrder=(a,b)=>(Number.isFinite(b.player.minutes)?b.player.minutes:-1)-(Number.isFinite(a.player.minutes)?a.player.minutes:-1)||a.player.league_key.localeCompare(b.player.league_key)||String(a.player.id).localeCompare(String(b.player.id));
  function unique(rows){const people=new Map();for(const row of rows){if(!people.has(row.person))people.set(row.person,[]);people.get(row.person).push(row);}return [...people.values()].map(entries=>[...entries].sort(sourceOrder)[0]);}
+ // When exact tactical roles leave gaps, keep the published position group
+ // and avoid assigning an unverified side or specialist role.
+ function byPosition(pool){
+  const positions=['DEL','MED','DEF','POR'];
+  const labels={DEL:'Delantero',MED:'Centrocampista',DEF:'Defensa',POR:'Portero'};
+  const sorted=[...pool].sort((a,b)=>(b.score??-1)-(a.score??-1)||(b.player.minutes??0)-(a.player.minutes??0)||alphabet.compare(a.player.name,b.player.name)||alphabet.compare(a.person,b.person));
+  const players=Object.fromEntries(positions.map(pos=>[pos,sorted.filter(p=>p.player.pos===pos)]));
+  const shapes=[[4,3,3],[4,4,2],[4,5,1],[3,4,3],[3,5,2],[5,3,2],[5,4,1],[4,2,4],[5,2,3]];
+  return shapes.map(([def,med,del])=>{
+   const counts=[del,med,def,1];
+   const slots=positions.flatMap((pos,row)=>Array.from({length:counts[row]},(_,index)=>{
+    const candidate=players[pos][index]??null;
+    return {key:pos+index,pos,row:row*2+Math.floor(index/4),label:labels[pos],candidate,evidence:candidate?'Posición general publicada. Encaje propuesto.':null};
+   }));
+   const chosen=slots.flatMap(slot=>slot.candidate?[slot.candidate]:[]);
+   const scored=chosen.filter(p=>Number.isFinite(p.score));
+   return {formation:[def,med,del].join('-')+' · por líneas',slots,complete:chosen.length===11,selected:chosen.length,scored:scored.length,
+    score:scored.length===11?formations.mean(scored):null,quality:scored.reduce((sum,p)=>sum+p.score,0),positionFallback:true};
+  });
+ }
  function summary(group){
   const pool=group.players.filter(p=>p.score!==null&&Number.isFinite(p.scoreMinutes)&&p.scoreMinutes>=minimumScoreMinutes&&knownPosition(p.player.pos));
-  const result={...group,...formations.propose(pool),eligible:pool.length};
+  const exact=formations.propose(pool);
+  let lineup=exact;
+  if(!exact.complete&&group.available){
+   const fallback=group.club?group.players.filter(p=>knownPosition(p.player.pos)&&p.player.minutes>0):pool;
+   const options=byPosition(fallback);
+   const best=[...options].sort((a,b)=>b.selected-a.selected||b.scored-a.scored||b.quality-a.quality)[0];
+   if(best.selected>exact.selected)lineup={...best,alternatives:[...exact.alternatives,...options]};
+  }
+  const result={...group,...lineup,eligible:pool.length};
   result.missing=result.slots.filter(s=>!s.candidate).map(s=>s.label);
   result.units=Object.fromEntries(Object.keys(nations.positions).map(pos=>{
    const slots=result.slots.filter(s=>s.pos===pos),items=slots.filter(s=>s.candidate).map(s=>s.candidate);
-   return [pos,{score:items.length===slots.length?formations.mean(items):null,known:items.length,total:slots.length}];
+   return [pos,{score:items.length===slots.length&&items.every(p=>Number.isFinite(p.score))?formations.mean(items):null,known:items.length,total:slots.length}];
   }));
   return result;
  }
@@ -61,7 +89,8 @@
   if(!group)return '<p class="empty">No hay competición seleccionada.</p>';
   const global=group.id==='leagues',coverage=model.coverage;
   const note=global&&coverage.availableLeagues<coverage.expectedLeagues?'<p class="nation-warning">Ámbito parcial: '+coverage.availableLeagues+'/'+coverage.expectedLeagues+' ligas cargadas. El once global puede cambiar al recuperar las pendientes.</p>':!group.available?'<p class="nation-warning">Esta liga todavía no se ha cargado. Reintenta las competiciones pendientes para incluir sus jugadores.</p>':'';
-  return note+nations.lineup(group,model,{title:group.name,scoreDelta,showNationality:true,league:group.club?null:global?null:group.id,scopeLabel:'este once',contextNote:group.club?'Solo jugadores de este equipo en la liga. Cada uno mantiene su score de toda la temporada.':'Jugadores de las ligas cargadas. Cada uno mantiene su score de toda la temporada, incluidos los torneos. No se ajusta la dificultad entre ligas.'});
+  const fallback=group.positionFallback?'<p class="nation-warning">Once por líneas, según la posición de cada jugador.</p>':'';
+  return note+fallback+nations.lineup(group,model,{title:group.name,scoreDelta,showNationality:true,league:group.club?null:global?null:group.id,scopeLabel:'este once',contextNote:group.club?'Solo jugadores de este equipo en la liga. Cada uno mantiene su score de toda la temporada.':'Jugadores de las ligas cargadas. Cada uno mantiene su score de toda la temporada, incluidos los torneos. No se ajusta la dificultad entre ligas.'});
  }
  const api={method,build,clubs,club,options,ranking,lineup};if(node)module.exports=api;else root.GradaIdeal=api;
 })(typeof window==='object'?window:globalThis);
