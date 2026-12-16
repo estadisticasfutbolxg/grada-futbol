@@ -114,40 +114,50 @@
     highClaims:['Destaca atrapando balones aéreos','Atrapa pocos balones aéreos'],
     sweeperActions:['Interviene mucho fuera del área','Interviene poco fuera del área']
   };
-  function extremes(rows){
-    const sorted=rows.filter(a=>Number.isFinite(a.percentile)).sort((a,b)=>b.percentile-a.percentile);
-    return [sorted.find(a=>a.percentile>=75),sorted.at(-1)?.percentile<=25?sorted.at(-1):null];
-  }
   function playerSummary(profile,minutesPlayed){
+    const minutes=profile?.scoreSample?.minutes??profile?.scoreRecord?.minutes??minutesPlayed;
     if(!Number.isFinite(profile?.score)){
-      const minutes=profile?.scoreSample?.minutes??profile?.scoreRecord?.minutes??minutesPlayed;
-      if(Number.isFinite(minutes)&&minutes<root.GradaRadar.minimumScoreMinutes)return 'Le faltan '+(root.GradaRadar.minimumScoreMinutes-minutes)+' min para llegar al mínimo del score.';
-      return 'Faltan datos para calcular el score.';
+      if(Number.isFinite(minutes)&&minutes<root.GradaRadar.minimumScoreMinutes){
+        return ['Le faltan '+format(root.GradaRadar.minimumScoreMinutes-minutes)+' min para llegar al mínimo del score.'];
+      }
+      return ['Faltan datos para calcular el score.'];
     }
-    const rows=(profile.displayAxes||profile.axes||[]).filter(a=>traits[a.key]&&a.referenceCount>=10&&Number.isFinite(a.value));
-    if(!rows.length)return '';
-    const [high,low]=extremes(rows);
-    return [high&&traits[high.key][0],low&&traits[low.key][1]].filter(Boolean).map(s=>s+'.').join(' ')||'Sus cifras están en la zona media de su posición.';
+    const rows=(profile.displayAxes||profile.axes||[])
+      .filter(axis=>traits[axis.key]&&axis.referenceCount>=10&&Number.isFinite(axis.value)&&Number.isFinite(axis.percentile))
+      .sort((a,b)=>b.percentile-a.percentile);
+    const strengths=rows.filter(axis=>axis.percentile>=75);
+    const weaknesses=rows.filter(axis=>axis.percentile<=25).reverse();
+    const middle=rows.filter(axis=>axis.percentile>25&&axis.percentile<75);
+    const main=[...strengths.slice(0,2),...weaknesses.slice(0,2)];
+    const highlighted=[...main,...middle,...strengths.slice(2),...weaknesses.slice(2)].slice(0,4);
+    return highlighted.map(axis=>{
+      const label=root.GradaRadar.axis(axis.key).label;
+      const reading=label.toLocaleLowerCase('es')+' · '+format(axis.value);
+      if(axis.percentile>=75)return traits[axis.key][0]+' ('+reading+').';
+      if(axis.percentile<=25)return traits[axis.key][1]+' ('+reading+').';
+      return label+' en la zona media ('+format(axis.value)+').';
+    });
   }
   function teamSummary(model,team){
     const peers=model.data.teams.filter(t=>t.league_key===team.league_key);
-    const lines={POR:'la portería',DEF:'la defensa',MED:'el centro del campo',DEL:'la delantera'};
-    const rows=[];
+    const lines={POR:'Portería',DEF:'Defensa',MED:'Centro del campo',DEL:'Delantera'};
+    const summaries=[];
     for(const [key,label] of Object.entries(lines)){
       const scores=model.units.get(key)?.teams;
       const value=t=>scores?.get(String(t.id))?.area;
       const sample=peers.map(value).filter(Number.isFinite);
-      if(sample.length>=5&&Number.isFinite(value(team)))rows.push({label,percentile:root.GradaRadar.percentile(value(team),sample)});
+      const score=value(team);
+      if(sample.length<5||!Number.isFinite(score))continue;
+      const percentile=root.GradaRadar.percentile(score,sample);
+      const position=percentile>=75?'entre las mejores de la competición':percentile<=25?'con margen de mejora frente a sus rivales':'en la zona media de la competición';
+      summaries.push(label+' · '+position+' (score '+score.toLocaleString('es-ES',{minimumFractionDigits:3,maximumFractionDigits:3})+').');
     }
-    if(!rows.length)return '';
-    const [high,low]=extremes(rows);
-    if(high&&low)return 'Destaca por '+high.label+', pero '+low.label+' tiene margen de mejora.';
-    if(high)return 'Destaca por '+high.label+'.';
-    if(low)return 'Tiene margen de mejora en '+low.label+'.';
-    return 'Sus líneas están en la zona media de la competición.';
+    return summaries;
   }
-  function insight(text,reference,name=''){
-    return text?'<div class="score-insight">'+(name?'<b>'+esc(name)+'</b>':'')+'<p>'+esc(text)+'</p>'+(reference?'<small>'+esc(reference)+'</small>':'')+'</div>':'';
+  function insight(lines,reference,name=''){
+    if(!lines.length)return '';
+    const body='<ul>'+lines.map(line=>'<li>'+esc(line)+'</li>').join('')+'</ul>';
+    return '<div class="score-insight">'+(name?'<b>'+esc(name)+'</b>':'')+body+(reference?'<small>'+esc(reference)+'</small>':'')+'</div>';
   }
   function radar(record,players,metadata,cachedProfile) {
     const profile = cachedProfile || root.GradaRadar.profile(record,players);
