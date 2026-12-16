@@ -34,7 +34,8 @@ let analysisProfile='all',analysisX='goals',analysisY='xa';
 const hiddenDistributionLeagues=new Set();
 let scatterZoom=null,scatterViewport={x0:0,x1:100,y0:0,y1:100},scatterViewportContext=[];
 let selectedIdeal='leagues',selectedIdealClub='';const idealCache=new WeakMap();
-const leaderMinimums={field:450,saves:180},leaderMinimumEdited=new Set();
+const defaultFieldLeaderMinutes=200;
+const leaderMinimums={field:defaultFieldLeaderMinutes,saves:180};
 const captureStore=GradaRefresh.captureStore();
 const sharedCaptures=GradaSync.create(),syncIssues=new Set();
 let historyNeedsCapture=false;
@@ -524,9 +525,9 @@ function leaderEligible(player,key){
   if(GradaMetrics.metric(player,key,'total')===null)return false;
   const context=GradaMetrics.context(player,key),minimum=leaderMinimum(key),minutes=context&&Object.hasOwn(context,'minutes')?context.minutes:player.minutes;
   if(minimum>0&&(!Number.isFinite(minutes)||minutes<minimum))return false;
-  return key!=='accuracy'||player.passes>=30||player.passes==null&&context?.minutes>=450;
+  return key!=='accuracy'||player.passes>=30||player.passes==null&&context?.minutes>=defaultFieldLeaderMinutes;
 }
-function setLeaderMinimum(kind,value){if(!Object.hasOwn(leaderMinimums,kind))return;const minimum=Number(value);if(!Number.isFinite(minimum)||minimum<0)return;leaderMinimums[kind]=minimum;leaderMinimumEdited.add(kind);$('#leader-field-min').value=leaderMinimums.field;$('#leader-saves-min').value=leaderMinimums.saves;renderLeaders();renderTable();}
+function setLeaderMinimum(kind,value){if(!Object.hasOwn(leaderMinimums,kind))return;const minimum=Number(value);if(!Number.isFinite(minimum)||minimum<0)return;leaderMinimums[kind]=minimum;$('#leader-field-min').value=leaderMinimums.field;$('#leader-saves-min').value=leaderMinimums.saves;renderLeaders();renderTable();}
 function renderLeaders() {
   const categories = [['Goles','goals'],['Goles /90 min','goalsPer90'],['Pases completados /90 min','completedPer90'],['Asistencias','assists'],['Asistencias /90 min','assistsPer90'],['Goles esperados','xg'],['xA','xa'],['Precisión de pase','accuracy'],['Paradas /90 min','savesPer90'],['Regates completados /90 min','dribblesPer90'],['Entradas /90 min', 'tacklesPer90'],['Intercepciones /90 min', 'interceptionsPer90'],['Recuperaciones /90 min', 'recoveriesPer90'],['Despejes /90 min', 'clearancesPer90'],['Bloqueos /90 min', 'blocksPer90'],['Ocasiones creadas /90 min', 'chancesCreatedPer90'],['Pases rompelíneas /90 min', 'lineBreakingPassesPer90']];
   $('#leaders').innerHTML = categories.map(([title,key])=>{
@@ -770,7 +771,6 @@ function activateLeague(id){
   }else{
     const state=datasets.get(id);if(!state)return;currentLeague=id;combinedData=state.combined;
   }
-  if(!leaderMinimumEdited.has('field')){const ids=activeLeagueIds();leaderMinimums.field=ids.length&&ids.every(key=>GradaLeagues.get(key).kind==='tournament')?200:450;$('#leader-field-min').value=leaderMinimums.field;}
   applyData(combinedData);
 }
 function joinSources(state,espn=state.espn){
@@ -856,7 +856,7 @@ const terms = [
   ['Paradas y xG recibidos',descriptions.saves+' '+descriptions.xga],['Goles/xG y asistencias/xA',descriptions.goalsPerXg+' '+descriptions.assistsPerXa],['xG recibidos por partido',descriptions.xgaPerMatch],['Tasas de porteros por 90',descriptions.xga90+' '+descriptions.conceded90],['PSxG y goles evitados',descriptions.psxg+' '+descriptions.prevented],
   ['Recuperaciones e intercepciones',descriptions.recoveries+' '+descriptions.interceptions+' Las entradas son otra acción distinta; no se presentan como robos ganados si el proveedor no lo especifica.'],
   ['Pases precisos por 90',descriptions.completedPer90],
-  ['Precisión de pase',descriptions.accuracy+' El panel de líderes exige al menos 30 intentos; si solo hay porcentaje publicado, exige 450 minutos de su proveedor.'],['Pases clave y progresivos',descriptions.keypasses+' '+descriptions.progressive],['Minutos y por 90',descriptions.minutes+' Volumen × 90 ÷ minutos. Los porcentajes conservan su denominador. ESPN no proporciona minutos en esta consulta: las tasas se muestran —.'],
+  ['Precisión de pase',descriptions.accuracy+' El panel de líderes exige al menos 30 intentos; si solo hay porcentaje publicado, exige '+defaultFieldLeaderMinutes+' minutos de su proveedor.'],['Pases clave y progresivos',descriptions.keypasses+' '+descriptions.progressive],['Minutos y por 90',descriptions.minutes+' Volumen × 90 ÷ minutos. Los porcentajes conservan su denominador. ESPN no proporciona minutos en esta consulta: las tasas se muestran —.'],
   ['Entradas e intercepciones',descriptions.tackles+' '+descriptions.interceptions],['Portería a cero y porcentaje de paradas',descriptions.clean+' '+descriptions.savepct],
   ['Vista combinada y filtros','Se conserva el catálogo y prioridad declarados para cada liga (FotMob → ESPN); se exige coincidencia inequívoca de nombre y equipo. Las tasas usan los denominadores de la fuente original. Los filtros de tabla se aplican a totales y se combinan con Y; un dato ausente no satisface un filtro. Cada métrica conserva su procedencia.'],
   ['Score de jugador',descriptions.radarArea],
