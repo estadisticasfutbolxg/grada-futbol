@@ -33,26 +33,39 @@ test('contribution ring labels each slice, keeps exact coloured annular areas an
  assert.equal((html.match(/<g class="score-sector"/g)||[]).length,sectors.length);
 });
 
-test('short player insights use oriented percentiles, retain zeros and respect minimum samples',()=>{
+test('player summaries describe four distinct metrics with reliable samples and retain valid zeros',()=>{
  const summarize=root.GradaComponents.playerSummary;
  const axis=(key,percentile,value=1)=>({key,value,percentile,referenceCount:50});
- const player={score:.61,displayAxes:[axis('accuracy',19),axis('dribblesPer90',92),axis('goals',50)]};
- assert.equal(summarize(player),'Está entre quienes más regates completan. Puede mejorar la precisión de sus pases.');
+ const player={score:.61,displayAxes:[axis('accuracy',19),axis('dribblesPer90',92,2.4),axis('goals',50),axis('xa',86),axis('shots',39)]};
+ const lines=summarize(player);
+ assert.equal(lines.length,4);
+ assert.match(lines[0],/más regates.*2,4/);
+ assert.match(lines[1],/ocasiones de mucho peligro/);
+ assert.match(lines[2],/precisión de sus pases/);
+ assert.match(lines[3],/zona media/);
  const keeper={score:.55,displayAxes:[{...axis('concededPerMatch',90,0),lowerBetter:true},axis('savepct',51),axis('goals',99,null)]};
- assert.equal(summarize(keeper),'Está entre quienes menos goles reciben por partido.');
- assert.equal(summarize({score:0,axes:[axis('shots',0,0)]}),'Tira poco.');
- assert.equal(summarize({score:null},180),'Le faltan 20 min para llegar al mínimo del score.');
- assert.equal(summarize({score:.4,axes:[{...axis('goals',99),referenceCount:3}]}),'');
- assert.match(summarize({score:.4,axes:[axis('accuracy',50)]}),/zona media/);
+ assert.equal(summarize(keeper).length,2);
+ assert.match(summarize(keeper)[0],/menos goles reciben.* · 0/);
+ assert.match(summarize({score:0,axes:[axis('shots',0,0)]})[0],/Tira poco.* · 0/);
+ assert.equal(summarize({score:null},180)[0],'Le faltan 20 min para llegar al mínimo del score.');
+ assert.equal(summarize({score:.4,axes:[{...axis('goals',99),referenceCount:3}]}).length,0);
 });
 
-test('team summaries compare each line with the same line in the same league only',()=>{
+test('team summaries cover all four lines and compare with the same competition only',()=>{
  const teams=Array.from({length:20},(_,i)=>({id:String(i),league_key:i<5?'laliga':'premier-league'}));
  const line=values=>({teams:new Map(teams.map((t,i)=>[t.id,{area:i<5?values[i]:.99}]))});
- const units=new Map([['MED',line([.44,.43,.42,.41,.4])],['DEF',line([.6,.7,.8,.9,.95])],['DEL',line([null,.5,.5,.5,.5])]]);
+ const units=new Map([
+  ['POR',line([.4,.4,.4,.4,.4])],['MED',line([.44,.43,.42,.41,.4])],['DEF',line([.6,.7,.8,.9,.95])],['DEL',line([0,.5,.5,.5,.5])]
+ ]);
  const model={data:{teams},units},summary=root.GradaComponents.teamSummary;
- assert.equal(summary(model,teams[0]),'Destaca por el centro del campo, pero la defensa tiene margen de mejora.');
- assert.match(summary(model,teams[2]),/zona media/);
- assert.equal(summary({data:{teams:teams.slice(0,4)},units},teams[0]),'');
- assert.doesNotMatch(root.GradaComponents.insight('A','B','<img>'),/<img>/);
+ const lines=summary(model,teams[0]);
+ assert.equal(lines.length,4);
+ assert.match(lines[0],/Portería · en la zona media/);
+ assert.match(lines[1],/Defensa · con margen de mejora/);
+ assert.match(lines[2],/Centro del campo · entre las mejores/);
+ assert.match(lines[3],/Delantera.*0,000/);
+ assert.equal(summary({data:{teams:teams.slice(0,4)},units},teams[0]).length,0);
+ const html=root.GradaComponents.insight(lines,'LaLiga','<img>');
+ assert.equal((html.match(/<li>/g)||[]).length,4);
+ assert.doesNotMatch(html,/<img>/);
 });

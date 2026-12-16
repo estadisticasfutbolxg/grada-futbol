@@ -426,10 +426,10 @@ const seasonNumber=new Intl.NumberFormat('es-ES',{maximumFractionDigits:2});
 const seasonValue=value=>Number.isFinite(value)?seasonNumber.format(value):'—';
 function scoreInsight(record,isTeam,name=''){
   const profile=radarProfiles.get(record);
-  const text=isTeam?GradaComponents.teamSummary(scoreModel,record):GradaComponents.playerSummary(profile,record.minutes);
-  if(!text)return '';
+  const lines=isTeam?GradaComponents.teamSummary(scoreModel,record):GradaComponents.playerSummary(profile,record.minutes);
+  if(!lines.length)return '';
   const reference=isTeam?'Frente a los equipos de '+(GradaLeagues.get(record.league_key||data.metadata.league_key)?.name||data.metadata.competition):Number.isFinite(profile?.score)?'Frente a jugadores de su posición':'';
-  return GradaComponents.insight(text,reference,name);
+  return GradaComponents.insight(lines,reference,name);
 }
 function radarFor(record) {
   const profile=radarProfiles.get(record),sample=profile?.scoreSample,parts=record.competitionBreakdown||sample?.competitions;
