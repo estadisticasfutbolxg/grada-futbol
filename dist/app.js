@@ -811,6 +811,13 @@ function showRefreshReport(outcomes,ids){
   $('#refresh-report').hidden=false;$('#refresh-report').open=false;
   return GradaRefresh.summary(outcomes);
 }
+function refreshScoreState(){
+  const model=historyScopeModel('all');
+  const teams=Array.from(model.teams,([team,profile])=>({
+    key:GradaHistory.teamKey(team,'all'),name:team.name,kind:'team',score:profile.score,profile:'team.minutes_weighted_mean'
+  })).filter(entry=>entry.key);
+  return {modelHash:GradaHistory.modelHash,season:model.data.metadata.season,leagues:historyLeagues(),entities:[...currentPlayers(),...teams]};
+}
 async function refreshData(){
   if(refreshing||loadingCaptures||!loaded)return;
   const scope=currentLeague,ids=availableLeagueIds();if(!ids.length)return;
@@ -832,11 +839,16 @@ async function refreshData(){
     }catch(_){const result={state,checked:[],updated:[],failed:GradaRefresh.refreshSources(league)};recordRefreshDates(id,result);outcomes.push({id,...result,report:GradaRefresh.report(state,result),saved:true});}
   }}
   try{
+    const scoresBefore=refreshScoreState();
     await Promise.all(Array.from({length:Math.min(2,ids.length)},worker));
     loadingProgress('Preparando rankings y scores',sourceTotal,sourceTotal,'Calculando scores…');await paintLoadingProgress();
     if(outcomes.length)activateLeague(scope);
     const summary=showRefreshReport(outcomes,ids);
-    if(outcomes.some(o=>o.checked.length))historyNeedsCapture=true;
+    if(outcomes.some(o=>o.checked.length)){
+      historyNeedsCapture=true;
+      const movements=GradaHistory.scoreMovementsHTML(refreshScoreState(),scoresBefore);
+      $('#refresh-report-body').insertAdjacentHTML('afterbegin',movements);
+    }
     const historyMessage=await saveRefreshHistory();
     const backupWarning=outcomes.some(o=>!o.saved)?' No se guardó alguna copia local.':'';
     $('#refresh-status').textContent=summary+backupWarning+(historyNeedsCapture?historyMessage:'');

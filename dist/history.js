@@ -53,6 +53,34 @@
   if(!finite(b.score))return {value:null,reason:'Score recuperado'};
   return {value:a.score-b.score,reason:'Respecto a la captura anterior'};
  }
+ function scoreMovements(current,previous){
+  const movements={player:{up:[],down:[]},team:{up:[],down:[]}};
+  const older=new Map(previous.entities.map(entry=>[entry.key,entry]));
+  for(const entry of current.entities){
+   const group=movements[entry.kind];
+   if(!group)continue;
+   const prior=older.get(entry.key);
+   const {value}=change(current,previous,entry,prior);
+   if(!finite(value)||Math.abs(value)<.0005)continue;
+   group[value>0?'up':'down'].push({key:entry.key,name:entry.name,previous:prior.score,score:entry.score,delta:value});
+  }
+  for(const group of Object.values(movements)){
+   for(const direction of ['up','down']){
+    group[direction].sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta)||a.name.localeCompare(b.name,'es')||a.key.localeCompare(b.key));
+    group[direction]=group[direction].slice(0,10);
+   }
+  }
+  return movements;
+ }
+ function scoreMovementsHTML(current,previous){
+  const movements=scoreMovements(current,previous);
+  const caption='Cambio desde justo antes de actualizar. Usa el score general de todas las competiciones cargadas.';
+  function table(title,rows,direction){
+   const content=rows.map(({name,previous,score,delta})=>'<tr><th scope="row">'+esc(name)+'</th><td>'+fmt(previous)+'</td><td>'+fmt(score)+'</td><td class="history-'+direction+'">'+(delta>0?'+':'−')+fmt(Math.abs(delta))+'</td></tr>').join('');
+   return '<section><h4>'+title+'</h4>'+(rows.length?'<div class="tablewrap"><table><thead><tr><th scope="col">Nombre</th><th scope="col">Antes</th><th scope="col">Ahora</th><th scope="col">Cambio</th></tr></thead><tbody>'+content+'</tbody></table></div>':'<p class="note">Sin cambios comparables.</p>')+'</section>';
+  }
+  return '<section class="refresh-score-movements"><h3>Mayores cambios de score</h3><p class="note">'+caption+'</p><div class="refresh-score-grid">'+Object.entries(movements).map(([kind,group])=>table(kinds[kind]+' · mayores subidas',group.up,'up')+table(kinds[kind]+' · mayores bajadas',group.down,'down')).join('')+'</div></section>';
+ }
  function deltaHTML(delta){
   if(!delta)return '';
   const n=delta.value;if(!finite(n))return '<small class="history-delta history-neutral" title="'+esc(delta.reason)+'">'+esc(delta.reason)+'</small>';
@@ -109,6 +137,6 @@
   return '<svg class="history-chart" data-layout="'+(compact?'compact':'wide')+'" data-score-min="'+scale.min+'" data-score-max="'+scale.max+'" viewBox="0 0 '+width+' '+height+'" role="img" aria-label="Evolución comparada del score. Eje ajustado de '+scale.min.toLocaleString('es-ES',{maximumFractionDigits:4})+' a '+scale.max.toLocaleString('es-ES',{maximumFractionDigits:4})+'. Nombres junto a cada curva; toca un punto o nombre para destacarla."><rect class="history-plot-background" x="'+left+'" y="'+top+'" width="'+(edge-left)+'" height="'+(height-top-bottom)+'" rx="10"/><g class="history-grid">'+grid+'</g>'+liveBand+'<g class="history-line">'+lines+'</g><g class="history-points">'+dots+'</g><g class="history-end-labels">'+labels+'</g>'+(min===max?axisDate(min,x(min),'middle'):axisDate(min,left,'start')+axisDate(max,historyEdge,historyEdge-left<96?'middle':'end'))+'</svg>';
  }
  function seriesChart(points){return comparisonChart([{key:'single',name:'',points}]);}
- const api={schema,modelHash,kinds,playerKey,teamKey,validate,leagueEntries,withLeagues,change,deltaHTML,seriesChart,comparisonChart,chartScale,seriesPattern,palette,fmt,date,esc};
+ const api={schema,modelHash,kinds,playerKey,teamKey,validate,leagueEntries,withLeagues,change,scoreMovements,scoreMovementsHTML,deltaHTML,seriesChart,comparisonChart,chartScale,seriesPattern,palette,fmt,date,esc};
  if(typeof module==='object'&&module.exports)module.exports=api;else root.GradaHistory=api;
 })(typeof window==='object'?window:globalThis);
