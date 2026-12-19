@@ -53,3 +53,30 @@ test('touch focus identifies dates and keeps missing samples as gaps, with earli
  const a={...snapshot(),entry:snapshot().entities[0]},b={...snapshot({createdAt:'2026-12-10T12:00:00.000Z'}),entry:null},groups=[{key:'a',name:'One',points:[a,b]},{key:'b',name:'Two',points:[{...a,entry:{...a.entry,score:0}}]}];
  const html=H.comparisonChart(groups,{width:320,highlight:'a'});assert(html.includes('history-series-active'));assert(html.includes('history-series-muted'));assert(html.includes('data-history-at="'+a.createdAt+'"'));assert(html.includes('· anterior'));assert.match(html,/<g class="history-line"><\/g>/);assert.equal((html.match(/<circle /g)||[]).length,2);
 });
+
+test('refresh report ranks ten gains and losses per type and compares only valid scores on the same basis',()=>{
+ const context=snapshot(),previous={...context,entities:[]},current={...context,entities:[]};
+ for(const kind of ['player','team']){
+  for(let i=1;i<=12;i++)for(const direction of [1,-1]){
+   const entry={key:kind+':'+direction+'-'+i,kind,name:kind+' <'+i+'>',profile:kind,score:.5};
+   previous.entities.push(entry);
+   current.entities.push({...entry,score:.5+direction*i/100});
+  }
+ }
+ const invalid={key:'player:missing',kind:'player',name:'Missing score',profile:'DEL'};
+ previous.entities.push({...invalid,score:null},{...invalid,key:'player:changed',score:0});
+ current.entities.push({...invalid,score:.9},{...invalid,key:'player:changed',profile:'MED',score:.9});
+ const changes=H.scoreMovements(current,previous);
+ for(const kind of ['player','team']){
+  assert.equal(changes[kind].up.length,10);
+  assert.equal(changes[kind].down.length,10);
+  assert.match(changes[kind].up[0].key,/1-12$/);
+  assert.match(changes[kind].down[0].key,/-1-12$/);
+ }
+ assert.equal(H.scoreMovements({...current,leagues:[]},previous).player.up.length,0);
+ const html=H.scoreMovementsHTML(current,previous);
+ assert.match(html,/&lt;12&gt;/);
+ assert.match(html,/\+0,120/);
+ assert.match(html,/−0,120/);
+ assert.doesNotMatch(html,/Missing score/);
+});
