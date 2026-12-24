@@ -1,0 +1,56 @@
+'use strict';
+
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const app=require('../worker/app.cjs');
+const now=()=>Date.parse('2026-03-26T23:30:00Z');
+const route='https://grada.test/api/calendar?league=laliga';
+
+function mockFetch(){
+ const days=[];
+ const match=(id,date,name='STATUS_SCHEDULED')=>({id,date,status:{type:{name}}});
+ const late=match('12','2026-03-28T23:30Z');
+ const fixtures={
+  20260326:[match('10','2026-03-26T23:40Z')],
+  20260327:[match('10','2026-03-26T23:40Z'),match('11','2026-03-27T18:00Z','STATUS_POSTPONED')],
+  20260328:[late,match('13','2026-03-28T13:00Z','STATUS_FULL_TIME')],
+  20260329:[late,match('14','2026-03-29T22:30Z')],
+  20260410:[match('15','2026-04-10T18:00Z')]
+ };
+ return {days,fetcher:async input=>{
+  const url=new URL(input);
+  assert.equal(url.host,'site.api.espn.com');
+  assert.match(url.pathname,/\/esp\.1\/scoreboard$/);
+  const date=url.searchParams.get('dates');
+  days.push(date);
+  return Response.json({leagues:[{slug:'esp.1'}],events:fixtures[date]||[]});
+ }};
+}
+
+test('calendar counts 14 Madrid dates, including the clock change, excludes postponed games and deduplicates',async()=>{
+ const {days,fetcher}=mockFetch(),cache=new Map();
+ const options={now,fetcher,cache:{match:async k=>cache.get(k)?.clone(),put:async(k,v)=>cache.set(k,v.clone())}};
+ const result=await app.handle(new Request(route),{},options);
+ assert.equal(result.status,200);
+ assert.equal(result.headers.get('Cache-Control'),'private, no-store');
+ const body=await result.json();
+ assert.equal(body.league,'laliga');
+ assert.equal(body.days.length,14);
+ assert.equal(days.length,16);
+ assert.deepEqual(body.days.slice(0,4),[
+  {date:'2026-03-27',count:1},{date:'2026-03-28',count:0},
+  {date:'2026-03-29',count:1},{date:'2026-03-30',count:1}
+ ]);
+ assert.deepEqual(body.days.at(-1),{date:'2026-04-09',count:0});
+ await app.handle(new Request(route),{},options);
+ assert.equal(days.length,16);
+});
+
+test('calendar rejects unknown competitions and reports provider errors without inventing zeroes',async()=>{
+ const options={now,cache:{match:async()=>null},fetcher:async()=>Response.json({error:'Unavailable'},{status:503})};
+ for(const path of ['?league=all','?league=laliga&league=laliga','?league=foo']){
+  assert.equal((await app.handle(new Request('https://grada.test/api/calendar'+path),{},options)).status,400);
+ }
+ assert.equal((await app.handle(new Request(route,{headers:{Origin:'https://other.test'}}),{},options)).status,403);
+ assert.equal((await app.handle(new Request(route),{},options)).status,503);
+});

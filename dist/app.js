@@ -46,7 +46,7 @@ function dataDateHistory(){
   return dateHistory;
 }
 function renderDataDates(){
-  const panel=$('#data-dates');panel.hidden=!loaded||view==='fantasy';
+  const panel=$('#data-dates');panel.hidden=!loaded||view==='fantasy'||view==='calendar';
   if(loaded&&view!=='fantasy')panel.innerHTML=GradaDates.panel(GradaDates.snapshot(data),dataDateHistory(),refreshing);
 }
 function recordRefreshDates(id,result){
@@ -674,6 +674,40 @@ function renderDistributions(){
   $$('[data-distribution-reset]').forEach(button=>button.onclick=()=>{hiddenDistributionLeagues.clear();renderDistributions();$$('[data-distribution-series]')[0]?.focus();});
   $$('[data-analysis-team]').forEach(button=>button.onclick=()=>detail(button.dataset.analysisTeam,true));
 }
+let calendarRequest=null;
+const calendarDate=new Intl.DateTimeFormat('es-ES',{weekday:'long',day:'numeric',month:'short',timeZone:'UTC'});
+async function renderCalendar(force=false){
+  const select=$('#calendar-league'),status=$('#calendar-status'),results=$('#calendar-results'),retry=$('#calendar-retry');
+  if(!select.innerHTML){
+    const leagues=[...GradaLeagues.list()].sort((a,b)=>alphabet.compare(a.name,b.name));
+    select.innerHTML=leagues.map(l=>'<option value="'+esc(l.id)+'">'+esc(l.name)+'</option>').join('');
+    const requested=initialQuery.get('liga')||currentLeague;
+    select.value=leagues.some(l=>l.id===requested)?requested:'laliga';
+  }
+  const id=select.value;
+  if(!force&&calendarRequest?.id===id&&(calendarRequest.pending||Date.now()<calendarRequest.expires))return;
+  calendarRequest?.controller.abort();
+  const request={id,controller:new AbortController(),pending:true,expires:0};
+  calendarRequest=request;
+  results.innerHTML='';retry.hidden=true;status.textContent='Cargando calendario…';
+  try{
+    const signal=AbortSignal.any([request.controller.signal,AbortSignal.timeout(35000)]);
+    const response=await fetch('/api/calendar?league='+encodeURIComponent(id),{cache:'no-store',signal});
+    if(!response.ok)throw Error('Calendario no disponible');
+    const {days}=await response.json();
+    if(calendarRequest!==request)return;
+    const total=days.reduce((sum,d)=>sum+d.count,0);
+    status.textContent=total===1?'1 partido programado':'Partidos programados · '+total;
+    results.innerHTML='<table class="calendar-counts"><thead><tr><th scope="col">Día</th><th scope="col">Partidos</th></tr></thead><tbody>'+days.map(({date,count})=>'<tr><th scope="row"><time datetime="'+esc(date)+'">'+esc(calendarDate.format(new Date(date+'T00:00:00Z')))+'</time></th><td>'+count+'</td></tr>').join('')+'</tbody></table><p class="note">Fuente ESPN · horario de Madrid</p>';
+    request.expires=Date.now()+600000;
+  }catch(_){
+    if(calendarRequest!==request)return;
+    status.textContent='No se pudo cargar el calendario.';
+    retry.hidden=false;
+  }finally{request.pending=false;}
+}
+$('#calendar-league').onchange=()=>renderCalendar();
+$('#calendar-retry').onclick=()=>renderCalendar(true);
 function navigate(v,scroll=true,preserveSort=false){
   if(v!=='distributions'){scatterZoom?.destroy();scatterZoom=null;}
   if(v==='fantasy'&&currentLeague!=='laliga'){view=v;activateLeague('laliga');if(scroll)window.scrollTo({top:0,behavior:'smooth'});return;}
@@ -683,17 +717,22 @@ function navigate(v,scroll=true,preserveSort=false){
   const previous=view;view=v;
   if(v==='rankings'){const def=GradaRadar.definition(rankingProfile);if(def.kind==='player')pos=def.position;if(previous!==v){rankingMinimum=def.minimum;$('#ranking-min').value=rankingMinimum;}if(!preserveSort){sort=rankingSort();direction=-1;}}
   if(v==='teams'&&previous!==v){sort='teamArea';direction=-1;}
-  updateRadarProfiles();
-  const info={history:['Evolución','Así cambia el score','Histórico privado desde su primera captura, con cambios y composición de los onces.'],distributions:['Distribuciones','Explora los scores','Mira cómo se reparten y compara dos habilidades. Usa el selector de ligas para cambiar la muestra.'],ideal:['Onces ideales','Onces ideales · liga y conjunto global','El mejor once por liga y de todas las primeras divisiones disponibles, con el mismo score de cada ficha.'],fantasy:['Análisis Fantasy','LaLiga · regresiones Fantasy','Asociaciones entre métricas del perfil y puntos acumulados.'],nations:['Selecciones','Selecciones · el mejor encaje','Jugadores de las ligas disponibles, con su score de club y país deportivo publicado.'],overview:['Vista general','Estadísticas de fútbol','Líderes y estadísticas de jugadores y equipos.'],players:['Jugadores','Estadísticas de jugadores','Datos de '+source()+'. Selecciona un jugador para explorar.'],teams:['Equipos','Estadísticas de equipos','Ataque, defensa y rendimiento de los equipos.'],rankings:['Rankings','Rankings por score de temporada','Elige un perfil y compara dentro de la liga o del conjunto seleccionado.'],compare:['Comparador','Comparador de jugadores','Contrasta perfiles y métricas en su contexto.'],glossary:['Glosario','Glosario de métricas','Definiciones y límites de los datos disponibles.']}[v];
+  if(v!=='calendar')updateRadarProfiles();
+  const info={calendar:['Próximos partidos','Próximos partidos','Partidos por día durante los próximos 14 días.'],history:['Evolución','Así cambia el score','Histórico privado desde su primera captura, con cambios y composición de los onces.'],distributions:['Distribuciones','Explora los scores','Mira cómo se reparten y compara dos habilidades. Usa el selector de ligas para cambiar la muestra.'],ideal:['Onces ideales','Onces ideales · liga y conjunto global','El mejor once por liga y de todas las primeras divisiones disponibles, con el mismo score de cada ficha.'],fantasy:['Análisis Fantasy','LaLiga · regresiones Fantasy','Asociaciones entre métricas del perfil y puntos acumulados.'],nations:['Selecciones','Selecciones · el mejor encaje','Jugadores de las ligas disponibles, con su score de club y país deportivo publicado.'],overview:['Vista general','Estadísticas de fútbol','Líderes y estadísticas de jugadores y equipos.'],players:['Jugadores','Estadísticas de jugadores','Datos de '+source()+'. Selecciona un jugador para explorar.'],teams:['Equipos','Estadísticas de equipos','Ataque, defensa y rendimiento de los equipos.'],rankings:['Rankings','Rankings por score de temporada','Elige un perfil y compara dentro de la liga o del conjunto seleccionado.'],compare:['Comparador','Comparador de jugadores','Contrasta perfiles y métricas en su contexto.'],glossary:['Glosario','Glosario de métricas','Definiciones y límites de los datos disponibles.']}[v];
   $('#crumb').textContent=info[0];$('#pagetitle').textContent=info[1];$('#pagesub').textContent=info[2];
   renderDataDates();
   $$('nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===v));
   $('#overview').classList.toggle('hidden',v!=='overview');$('#listing').classList.toggle('hidden',!['overview','teams','players','rankings'].includes(v));$('#compare').classList.toggle('hidden',v!=='compare');$('#glossary').classList.toggle('hidden',v!=='glossary');
-  $('#history').classList.toggle('hidden',v!=='history');$('#distributions').classList.toggle('hidden',v!=='distributions');$('#fantasy').classList.toggle('hidden',v!=='fantasy');$('#nations').classList.toggle('hidden',v!=='nations');$('#ideal').classList.toggle('hidden',v!=='ideal');$('#filters').classList.toggle('hidden',v==='history'||v==='glossary'||v==='nations'||v==='fantasy'||v==='ideal');$('#min-minutes').closest('label').classList.toggle('hidden',isTeamView());$('#positions').classList.toggle('hidden',isTeamView()||v==='rankings');$('#allplayers').classList.toggle('hidden',v!=='overview');
+  $('#calendar').classList.toggle('hidden',v!=='calendar');$('#history').classList.toggle('hidden',v!=='history');$('#distributions').classList.toggle('hidden',v!=='distributions');$('#fantasy').classList.toggle('hidden',v!=='fantasy');$('#nations').classList.toggle('hidden',v!=='nations');$('#ideal').classList.toggle('hidden',v!=='ideal');$('#filters').classList.toggle('hidden',v==='history'||v==='glossary'||v==='nations'||v==='fantasy'||v==='ideal'||v==='calendar');$('#min-minutes').closest('label').classList.toggle('hidden',isTeamView());$('#positions').classList.toggle('hidden',isTeamView()||v==='rankings');$('#allplayers').classList.toggle('hidden',v!=='overview');
   $$('#filters .seg, #filters .divider').forEach(control=>control.classList.toggle('hidden',v==='overview'||v==='rankings'||v==='distributions'));$('#ranking-controls').classList.toggle('hidden',v!=='rankings');$('#ranking-min-caption').textContent=isTeamView()?'Partidos mínimos':'Minutos mínimos';$('#ranking-profile').value=rankingProfile;
   $('#ranking-note').textContent=isTeamView()&&activeUnit()?GradaSquads.unitDefinition(activeUnit()):isTeamView()?GradaSquads.definition:GradaRadar.definition(rankingProfile).roleKey?'Solo candidatos con puesto publicado compatible. Los polivalentes pueden aparecer en varios grupos; conservan su mismo score individual, mixto para los laterales/carrileros. No se conoce el reparto de minutos por puesto.':rankingProfile.startsWith('MED_')?'Perfil estadístico por percentiles de los índices ofensivo y defensivo. Solo una ventaja ofensiva superior a 10 puntos asigna perfil ofensivo; los demás se integran en defensivos. El perfil selecciona los ejes del score; no indica un puesto táctico. Sin ambos índices completos, el perfil queda sin clasificar; puede tener un score general explícito.':'Un score único de su posición y perfil, con muestra suficiente y todos los ejes. La referencia común de ligas se conserva en tablas, fichas y rankings.';
   $('#tabletitle').textContent=v==='rankings'?GradaRadar.definition(rankingProfile).label:isTeamView()?'Ranking de equipos':'Ranking de jugadores';$('#tablesub').textContent=isTeamView()?'Scores de equipo ponderados por minutos, entre 0 y 1. Consulta pesos y contribuciones en la ficha.':activeLeaderKey?'Ranking de '+labels[activeLeaderKey]+(activeLeaderKey==='savesPer90'?' · porteros':' · jugadores de campo')+'. Misma selección que en portada.':'Selecciona un nombre para ver su radar. Score entre 0 y 1; — = no disponible.';
   if(v==='overview'){dashboard();renderLeaders();}
+  if(v==='calendar'){
+    void renderCalendar();$('#team-comparison').hidden=true;
+    if(scroll)window.scrollTo({top:0,behavior:'smooth'});
+    return;
+  }
   if(v==='history'){
     if(!applyingRemote){
       if(previous!=='history'&&!publishedCapture&&!refreshing&&!loadingCaptures&&!scoreHistory?.busy)void scoreHistory?.reload();
@@ -1083,6 +1122,7 @@ async function start(){
   try{
     const standingsReady=GradaStandings.ready();
     await GradaLeagues.ready;applyData(null);updateLeagueOptions();
+    if(initialQuery.get('vista')==='calendar')navigate('calendar',false);
     let storage;try{storage=window.localStorage;}catch(_){}
     const cleaned=captureStore.prune(GradaLeagues.list().map(l=>l.id),storage);
     await Promise.all([standingsReady,loadLeagues(GradaLeagues.list().map(l=>l.id))]);
