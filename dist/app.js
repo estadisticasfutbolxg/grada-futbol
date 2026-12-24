@@ -674,39 +674,68 @@ function renderDistributions(){
   $$('[data-distribution-reset]').forEach(button=>button.onclick=()=>{hiddenDistributionLeagues.clear();renderDistributions();$$('[data-distribution-series]')[0]?.focus();});
   $$('[data-analysis-team]').forEach(button=>button.onclick=()=>detail(button.dataset.analysisTeam,true));
 }
-let calendarRequest=null;
 const calendarDate=new Intl.DateTimeFormat('es-ES',{weekday:'long',day:'numeric',month:'short',timeZone:'UTC'});
-async function renderCalendar(force=false){
-  const select=$('#calendar-league'),status=$('#calendar-status'),results=$('#calendar-results'),retry=$('#calendar-retry');
-  if(!select.innerHTML){
-    const leagues=[...GradaLeagues.list()].sort((a,b)=>alphabet.compare(a.name,b.name));
-    select.innerHTML=leagues.map(l=>'<option value="'+esc(l.id)+'">'+esc(l.name)+'</option>').join('');
-    const requested=initialQuery.get('liga')||currentLeague;
-    select.value=leagues.some(l=>l.id===requested)?requested:'laliga';
-  }
-  const id=select.value;
-  if(!force&&calendarRequest?.id===id&&(calendarRequest.pending||Date.now()<calendarRequest.expires))return;
-  calendarRequest?.controller.abort();
-  const request={id,controller:new AbortController(),pending:true,expires:0};
-  calendarRequest=request;
-  results.innerHTML='';retry.hidden=true;status.textContent='Cargando calendario…';
-  try{
-    const signal=AbortSignal.any([request.controller.signal,AbortSignal.timeout(35000)]);
-    const response=await fetch('/api/calendar?league='+encodeURIComponent(id),{cache:'no-store',signal});
-    if(!response.ok)throw Error('Calendario no disponible');
-    const {days}=await response.json();
-    if(calendarRequest!==request)return;
-    const total=days.reduce((sum,d)=>sum+d.count,0);
-    status.textContent=total===1?'1 partido programado':'Partidos programados · '+total;
-    results.innerHTML='<table class="calendar-counts"><thead><tr><th scope="col">Día</th><th scope="col">Partidos</th></tr></thead><tbody>'+days.map(({date,count})=>'<tr><th scope="row"><time datetime="'+esc(date)+'">'+esc(calendarDate.format(new Date(date+'T00:00:00Z')))+'</time></th><td>'+count+'</td></tr>').join('')+'</tbody></table><p class="note">Fuente ESPN · horario de Madrid</p>';
-    request.expires=Date.now()+600000;
-  }catch(_){
-    if(calendarRequest!==request)return;
-    status.textContent='No se pudo cargar el calendario.';
-    retry.hidden=false;
-  }finally{request.pending=false;}
+const calendarMadridDay=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Madrid',year:'numeric',month:'2-digit',day:'2-digit'});
+const calendarResults=new Map();
+let calendarDay='',calendarExpires=0,calendarLoading=false;
+
+function calendarTable(entries,partial){
+  const rows=entries[0].days.map(({date},index)=>{
+    const matches=entries.flatMap(({league,days})=>days[index].count?[{league,count:days[index].count}]:[]);
+    const total=matches.reduce((sum,match)=>sum+match.count,0);
+    const competitions=matches.length
+      ? '<ul>'+matches.map(({league,count})=>'<li>'+esc(league)+' <b>'+count+'</b></li>').join('')+'</ul>'
+      : partial?'Sin partidos confirmados':'Sin partidos';
+    return '<tr><th scope="row"><time datetime="'+esc(date)+'">'+esc(calendarDate.format(new Date(date+'T00:00:00Z')))+'</time></th><td>'+competitions+'</td><td>'+total+(partial?' <small>parcial</small>':'')+'</td></tr>';
+  });
+  return '<table class="calendar-counts"><thead><tr><th scope="col">Día</th><th scope="col">Liga o torneo</th><th scope="col">Total del día</th></tr></thead><tbody>'+rows.join('')+'</tbody></table><p class="note">Fuente ESPN · horario de Madrid</p>';
 }
-$('#calendar-league').onchange=()=>renderCalendar();
+
+async function renderCalendar(retryFailed=false){
+  if(calendarLoading)return;
+  const today=calendarMadridDay.format(Date.now());
+  const reuse=calendarDay===today&&Date.now()<calendarExpires;
+  if(reuse&&!retryFailed)return;
+  if(!reuse)calendarResults.clear();
+  calendarDay=today;
+  calendarLoading=true;
+
+  const status=$('#calendar-status'),results=$('#calendar-results'),retry=$('#calendar-retry');
+  const leagues=[...GradaLeagues.list()].sort((a,b)=>alphabet.compare(a.name,b.name));
+  const pending=leagues.filter(league=>!calendarResults.has(league.id));
+  let cursor=0;
+  retry.hidden=true;
+  status.textContent=reuse?'Reintentando competiciones pendientes…':'Cargando calendario…';
+  if(!reuse)results.innerHTML='';
+
+  async function loadNext(){
+    while(cursor<pending.length){
+      const league=pending[cursor++];
+      try{
+        const response=await fetch('/api/calendar?league='+encodeURIComponent(league.id),{cache:'no-store',signal:AbortSignal.timeout(35000)});
+        if(!response.ok)continue;
+        const payload=await response.json();
+        if(payload.league!==league.id||!Array.isArray(payload.days)||payload.days.length!==14)continue;
+        if(!payload.days.every(day=>/^\d{4}-\d{2}-\d{2}$/.test(day.date)&&Number.isSafeInteger(day.count)&&day.count>=0))continue;
+        const reference=calendarResults.values().next().value;
+        if(reference&&payload.days.some((day,index)=>day.date!==reference.days[index].date))continue;
+        calendarResults.set(league.id,{league:league.name,days:payload.days});
+      }catch(_){/* Leave this competition available for retry. */}
+    }
+  }
+
+  try{
+    await Promise.all(Array.from({length:Math.min(4,pending.length)},loadNext));
+    const data=leagues.map(league=>calendarResults.get(league.id)).filter(Boolean);
+    const missing=leagues.filter(league=>!calendarResults.has(league.id));
+    retry.hidden=!missing.length;
+    calendarExpires=Date.now()+600000;
+    results.innerHTML=data.length?calendarTable(data,!!missing.length):'';
+    if(!data.length)status.textContent='No se pudo cargar el calendario.';
+    else if(missing.length)status.textContent='Totales parciales. Sin calendario de '+missing.map(l=>l.name).join(', ')+'.';
+    else status.textContent='';
+  }finally{calendarLoading=false;}
+}
 $('#calendar-retry').onclick=()=>renderCalendar(true);
 function navigate(v,scroll=true,preserveSort=false){
   if(v!=='distributions'){scatterZoom?.destroy();scatterZoom=null;}

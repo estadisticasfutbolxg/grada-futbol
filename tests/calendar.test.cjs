@@ -54,3 +54,33 @@ test('calendar rejects unknown competitions and reports provider errors without 
  assert.equal((await app.handle(new Request(route,{headers:{Origin:'https://other.test'}}),{},options)).status,403);
  assert.equal((await app.handle(new Request(route),{},options)).status,503);
 });
+
+test('summary displays each day with all leagues and tournaments, and retries only missing data',async()=>{
+ const {harness}=require('./helpers/app-harness.cjs');
+ const h=harness(),calls=[];
+ let fail=true;
+ h.context.AbortSignal=AbortSignal;
+ h.context.fetch=async input=>{
+  const id=new URL(input,'https://grada.test').searchParams.get('league');
+  calls.push(id);
+  if(id==='champions-league'&&fail)return new Response(null,{status:503});
+  return Response.json({league:id,days:Array.from({length:14},(_,index)=>({
+   date:new Date(Date.UTC(2026,11,24+index)).toISOString().slice(0,10),
+   count:index===0?({'laliga':2,'champions-league':3}[id]||0):0
+  }))});
+ };
+ await h.run('renderCalendar()');
+ const rows=()=>h.node('#calendar-results').innerHTML;
+ assert.equal((rows().match(/<tr>/g)||[]).length,15);
+ assert.match(rows(),/LaLiga <b>2<\/b>/);
+ assert.match(rows(),/<td>2 <small>parcial<\/small><\/td>/);
+ assert.match(h.node('#calendar-status').textContent,/Champions League/);
+ assert.equal(h.node('#calendar-retry').hidden,false);
+ calls.length=0;fail=false;
+ await h.node('#calendar-retry').onclick();
+ assert.deepEqual(calls,['champions-league']);
+ assert.match(rows(),/Champions League <b>3<\/b>/);
+ assert.match(rows(),/<td>5<\/td>/);
+ assert.match(rows(),/Sin partidos<\/td><td>0<\/td>/);
+ assert.equal(h.node('#calendar-retry').hidden,true);
+});
