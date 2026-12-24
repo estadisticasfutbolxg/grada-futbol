@@ -594,3 +594,11 @@ footer{margin-top:36px;border-color:#d5e1d8;color:var(--muted);font-size:12px}
 .refresh-score-grid th,.refresh-score-grid td{padding:7px;white-space:normal}
 .refresh-score-grid td{white-space:nowrap}
 @media(max-width:780px){.refresh-score-grid{grid-template-columns:minmax(0,1fr)}}
+
+.calendar-panel{max-width:680px}
+.calendar-panel>label{display:block;font-weight:650;margin-bottom:.35rem}
+.calendar-panel>select{max-width:100%;margin-bottom:.5rem}
+.calendar-counts{width:100%;min-width:0}
+.calendar-counts th,.calendar-counts td{padding:.5rem .75rem;white-space:normal}
+.calendar-counts :is(th,td):last-child{text-align:right;font-variant-numeric:tabular-nums}
+.calendar-counts tbody th{font-weight:500;text-transform:capitalize}

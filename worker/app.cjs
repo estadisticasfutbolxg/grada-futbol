@@ -6,6 +6,7 @@ const espn=require('../dist/laliga.js');
 const owner=require('./owner.cjs');
 const history=require('./history.cjs');
 const captures=require('./captures.cjs');
+const calendar=require('./calendar.cjs');
 const running=new Map(),localCache=new Map();
 const rosters=new Map();
 // Keep only completed values across requests. Worker streams belong to the
@@ -110,6 +111,21 @@ async function handle(request,assets,{cache=sharedCache(),fetcher=fetch,now=Date
   if(request.method!=='GET')return json({error:'Método no permitido.'},405,{Allow:'GET'});
   const origin=request.headers.get('Origin'),site=request.headers.get('Sec-Fetch-Site');
   if(origin&&origin!==url.origin||site==='cross-site')return json({error:'Origen no permitido.'},403);
+  if(url.pathname==='/api/calendar'){
+   const [id]=url.searchParams.getAll('league');
+   const league=leagues.list().find(row=>row.id===id);
+   if([...url.searchParams].length!==1||!league)return json({error:'Competición no admitida.'},400);
+   const checkedAt=now();
+   const date=calendar.madridDay(checkedAt);
+   const key=url.origin+'/api/calendar?league='+id+'&from='+date;
+   try{
+    const cached=await cache.match(key);
+    if(cached?.ok)return privateResponse(cached);
+    const result=json(await calendar.upcoming(league,{fetcher,now:checkedAt,from:date}),200,{'Cache-Control':'public, max-age=600'});
+    try{await cache.put(key,result.clone());}catch(_){/* Cache is optional. */}
+    return privateResponse(result);
+   }catch(_){return json({error:'Calendario no disponible.'},503,{'Retry-After':'60'});}
+  }
   if(url.pathname==='/api/players/fotmob'){
    const params=[...url.searchParams],ids=(url.searchParams.get('players')||'').split(',');
    if(params.length!==2||url.searchParams.getAll('league').length!==1||url.searchParams.getAll('players').length!==1||ids.length>profiles.batchSize||new Set(ids).size!==ids.length||ids.some(id=>!/^\d{1,12}$/.test(id)))return json({error:'Consulta no permitida.'},400);
