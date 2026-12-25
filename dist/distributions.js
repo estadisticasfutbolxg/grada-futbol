@@ -12,12 +12,28 @@
   return model.data.players.flatMap(player=>{const p=model.players.get(player);return Number.isFinite(p?.score)&&p.score>=0&&p.score<=1&&(profile==='all'||p.profileKey===profile)?[{player,profile:p}]:[];});
  }
  function histograms(model,profile='all'){
-  const groups=new Map(),catalog=new Map(leagues.list().map(l=>[l.id,competitionName(l.id)]));for(const {player,profile:p}of rows(model,profile)){
-   const id=player.league_key||model.data.metadata.league_key;if(!catalog.has(id))continue;
-   if(!groups.has(id))groups.set(id,{id,name:catalog.get(id),bins:Array(10).fill(0),count:0,sum:0,values:[]});
-   const g=groups.get(id);g.bins[Math.min(9,Math.floor(p.score*10))]++;g.count++;g.sum+=p.score;g.values.push(p.score);
+  const groups=new Map(),catalog=new Map(leagues.list().map(l=>[l.id,competitionName(l.id)]));
+  for(const {player,profile:p}of rows(model,profile)){
+   // Combined views preserve one minutes sample for each competition played.
+   const samples=player.competitionBreakdown||[{competition:player.league_key||model.data.metadata.league_key,minutes:player.minutes}];
+   for(const {competition:id,minutes} of samples){
+    if(!catalog.has(id))continue;
+    if(!groups.has(id))groups.set(id,{id,name:catalog.get(id),bins:Array(10).fill(0),count:0,sum:0,values:[],minutes:0,weightedTotal:0});
+    const group=groups.get(id);
+    group.bins[Math.min(9,Math.floor(p.score*10))]++;
+    group.count++;
+    group.sum+=p.score;
+    group.values.push(p.score);
+    if(Number.isFinite(minutes)&&minutes>0){
+     group.minutes+=minutes;
+     group.weightedTotal+=p.score*minutes;
+    }
+   }
   }
-  return [...groups.values()].map(({values,...g})=>{values.sort((a,b)=>a-b);return {...g,mean:g.sum/g.count,median:quantile(values,0.5),p25:quantile(values,0.25),p75:quantile(values,0.75),p90:quantile(values,0.9),min:values[0],max:values.at(-1)};}).sort((a,b)=>a.name.localeCompare(b.name,'es'));
+  return [...groups.values()].map(({values,...g})=>{
+   values.sort((a,b)=>a-b);
+   return {...g,mean:g.sum/g.count,weightedMean:g.minutes?g.weightedTotal/g.minutes:null,median:quantile(values,0.5),p25:quantile(values,0.25),p75:quantile(values,0.75),p90:quantile(values,0.9),min:values[0],max:values.at(-1)};
+  }).sort(groupOrder);
  }
  function axes(model,profile='all'){
   return [...new Set(rows(model,profile).flatMap(({profile:p})=>(p.displayAxes||p.axes||[]).map(a=>a.key)))].map(key=>({key,label:radar.axis(key)?.label||key})).sort((a,b)=>a.label.localeCompare(b.label,'es'));
@@ -30,7 +46,7 @@
   return {points,excluded:available.length-points.length};
  }
  const scoreNumber=value=>Number.isFinite(value)?new Intl.NumberFormat('es-ES',{minimumFractionDigits:3,maximumFractionDigits:3}).format(value):'—';
- const groupOrder=(a,b)=>b.median-a.median||a.name.localeCompare(b.name,'es');
+ const groupOrder=(a,b)=>(b.weightedMean??-1)-(a.weightedMean??-1)||a.name.localeCompare(b.name,'es')||a.id.localeCompare(b.id);
  const frequencyMaximum=groups=>Math.min(100,Math.max(10,Math.ceil(Math.max(0,...groups.flatMap(g=>g.bins.map(n=>n/g.count*100)))/10)*10));
  function legendHTML(groups,{hidden=new Set()}={}){
   const legend=[...groups].sort(groupOrder).map(g=>'<button type="button" class="distribution-legend-item" data-distribution-series="'+esc(g.id)+'" aria-pressed="'+!hidden.has(g.id)+'"><svg width="18" height="8" aria-hidden="true"><path d="M0 4H18" stroke="'+color(g.id)+'" stroke-width="3"/></svg><span>'+esc(g.name)+'</span><small>'+g.count+'</small></button>').join('');
@@ -41,10 +57,11 @@
   const ordered=[...groups].sort(groupOrder),visible=ordered.filter(g=>!hidden.has(g.id)),height=96+visible.length*42,x=value=>230+value*600,bottom=height-40;
   const grid=Array.from({length:11},(_,i)=>'<path d="M'+x(i/10)+' 26V'+bottom+'" class="distribution-gridline"/><text x="'+x(i/10)+'" y="'+(bottom+24)+'" text-anchor="middle">'+number(i/10)+'</text>').join('');
   const rows=visible.map((g,i)=>{
-   const y=49+i*42,description=g.name+' · '+g.count+' jugadores · mediana '+scoreNumber(g.median)+' · media '+scoreNumber(g.mean)+' · mitad central '+scoreNumber(g.p25)+' a '+scoreNumber(g.p75)+' · mínimo '+scoreNumber(g.min)+' · máximo '+scoreNumber(g.max);
-   return '<g class="distribution-boxplot-row" tabindex="0" role="img" aria-label="'+esc(description)+'" data-distribution-trace="'+esc(g.id)+'"><title>'+esc(description)+'</title><text x="12" y="'+(y-2)+'" class="distribution-boxplot-name">'+esc(g.name)+'</text><text x="12" y="'+(y+14)+'" class="distribution-row-sub">'+g.count+' jugadores</text><line x1="'+x(g.min)+'" x2="'+x(g.max)+'" y1="'+y+'" y2="'+y+'" stroke="'+color(g.id)+'" stroke-width="1.5"/><path d="M'+x(g.min)+' '+(y-5)+'v10 M'+x(g.max)+' '+(y-5)+'v10" fill="none" stroke="'+color(g.id)+'"/><rect x="'+x(g.p25)+'" y="'+(y-9)+'" width="'+((g.p75-g.p25)*600)+'" height="18" rx="3" fill="'+color(g.id)+'" fill-opacity=".2" stroke="'+color(g.id)+'"/><line x1="'+x(g.median)+'" x2="'+x(g.median)+'" y1="'+(y-11)+'" y2="'+(y+11)+'" stroke="'+color(g.id)+'" stroke-width="3"/><circle cx="'+x(g.mean)+'" cy="'+y+'" r="4" fill="white" stroke="'+color(g.id)+'" stroke-width="2"/><text x="885" y="'+(y+5)+'" text-anchor="end" class="distribution-boxplot-median">'+scoreNumber(g.median)+'</text></g>';
+   const y=49+i*42,description=g.name+' · '+g.count+' jugadores · mediana '+scoreNumber(g.median)+' · media ponderada por minutos '+scoreNumber(g.weightedMean)+' · mitad central '+scoreNumber(g.p25)+' a '+scoreNumber(g.p75)+' · mínimo '+scoreNumber(g.min)+' · máximo '+scoreNumber(g.max);
+   const mean=Number.isFinite(g.weightedMean)?'<circle cx="'+x(g.weightedMean)+'" cy="'+y+'" r="4" fill="white" stroke="'+color(g.id)+'" stroke-width="2"/>':'';
+   return '<g class="distribution-boxplot-row" tabindex="0" role="img" aria-label="'+esc(description)+'" data-distribution-trace="'+esc(g.id)+'"><title>'+esc(description)+'</title><text x="12" y="'+(y-2)+'" class="distribution-boxplot-name">'+esc(g.name)+'</text><text x="12" y="'+(y+14)+'" class="distribution-row-sub">'+g.count+' jugadores</text><line x1="'+x(g.min)+'" x2="'+x(g.max)+'" y1="'+y+'" y2="'+y+'" stroke="'+color(g.id)+'" stroke-width="1.5"/><path d="M'+x(g.min)+' '+(y-5)+'v10 M'+x(g.max)+' '+(y-5)+'v10" fill="none" stroke="'+color(g.id)+'"/><rect x="'+x(g.p25)+'" y="'+(y-9)+'" width="'+((g.p75-g.p25)*600)+'" height="18" rx="3" fill="'+color(g.id)+'" fill-opacity=".2" stroke="'+color(g.id)+'"/><line x1="'+x(g.median)+'" x2="'+x(g.median)+'" y1="'+(y-11)+'" y2="'+(y+11)+'" stroke="'+color(g.id)+'" stroke-width="3"/>'+mean+'<text x="885" y="'+(y+5)+'" text-anchor="end" class="distribution-boxplot-median">'+scoreNumber(g.weightedMean)+'</text></g>';
   }).join('');
-  return '<div class="distribution-chart-frame"><svg class="distribution-combined" viewBox="0 0 910 '+height+'" role="group" aria-label="Comparación de scores por liga: mediana, mitad central y rango" data-score-min="0" data-score-max="1"><rect x="230" y="26" width="600" height="'+(bottom-26)+'" rx="8" class="distribution-plot-bg"/>'+grid+'<text x="12" y="18">Competición</text><text x="885" y="18" text-anchor="end">Mediana</text>'+rows+(visible.length?'':'<text x="530" y="47" text-anchor="middle">Activa alguna liga en la leyenda</text>')+'</svg></div><p class="sub distribution-boxplot-key">La raya marca la mediana; el punto, la media. La banda contiene la mitad central de los jugadores. Los extremos muestran el mínimo y el máximo.</p>'+(legend?legendHTML(ordered,{hidden}):'');
+  return '<div class="distribution-chart-frame"><svg class="distribution-combined" viewBox="0 0 910 '+height+'" role="group" aria-label="Comparación de scores por liga: mediana, mitad central y rango" data-score-min="0" data-score-max="1"><rect x="230" y="26" width="600" height="'+(bottom-26)+'" rx="8" class="distribution-plot-bg"/>'+grid+'<text x="12" y="18">Competición</text><text x="885" y="18" text-anchor="end">Media pond.</text>'+rows+(visible.length?'':'<text x="530" y="47" text-anchor="middle">Activa alguna liga en la leyenda</text>')+'</svg></div><p class="sub distribution-boxplot-key">La raya marca la mediana; el punto, la media ponderada por minutos. La banda contiene la mitad central de los jugadores. Los extremos muestran el mínimo y el máximo.</p>'+(legend?legendHTML(ordered,{hidden}):'');
  }
  function heatmapHTML(groups,{hidden=new Set()}={}){
   if(!groups.length)return '<p class="empty">No hay scores disponibles para esta selección.</p>';
@@ -72,12 +89,14 @@
  }
  function summaryHTML(groups){
   if(!groups.length)return '<p class="empty">No hay scores disponibles para esta selección.</p>';
-  const columns=[['count','Jugadores','Número de jugadores con score'],['mean','Media','Promedio de scores'],['median','Mediana','Score central del grupo'],['p25','25 %','Aproximadamente el 25 % tiene un score inferior'],['p75','75 %','Aproximadamente el 75 % tiene un score inferior'],['p90','90 %','Umbral aproximado del 10 % con mayor score'],['min','Mínimo','Menor score disponible'],['max','Máximo','Mayor score disponible']];
-  return '<div class="tablewrap"><table class="distribution-summary"><thead><tr><th scope="col">Liga o torneo</th>'+columns.map(([,label,title])=>'<th scope="col" title="'+title+'">'+label+'</th>').join('')+'</tr></thead><tbody>'+groups.map(g=>'<tr><th scope="row"><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="5" fill="'+color(g.id)+'"/></svg>'+esc(g.name)+'</th>'+columns.map(([key])=>'<td>'+number(g[key])+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+  const columns=[['weightedMean','Media ponderada','Score medio ponderado por minutos en esa competición'],['count','Jugadores','Número de jugadores con score'],['mean','Media simple','Promedio de scores con el mismo peso por jugador'],['median','Mediana','Score central del grupo'],['p25','25 %','Aproximadamente el 25 % tiene un score inferior'],['p75','75 %','Aproximadamente el 75 % tiene un score inferior'],['p90','90 %','Umbral aproximado del 10 % con mayor score'],['min','Mínimo','Menor score disponible'],['max','Máximo','Mayor score disponible']];
+  return '<div class="tablewrap"><table class="distribution-summary"><thead><tr><th scope="col">Liga o torneo</th>'+columns.map(([key,label,title])=>'<th scope="col"'+(key==='weightedMean'?' aria-sort="descending"':'')+' title="'+title+'">'+label+'</th>').join('')+'</tr></thead><tbody>'+[...groups].sort(groupOrder).map(g=>'<tr><th scope="row"><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="5" fill="'+color(g.id)+'"/></svg>'+esc(g.name)+'</th>'+columns.map(([key])=>'<td>'+(key==='weightedMean'?'<strong>'+scoreNumber(g[key])+'</strong>':number(g[key]))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
  }
  function overviewHTML(groups){
-  const count=groups.reduce((n,g)=>n+g.count,0),mean=count?groups.reduce((n,g)=>n+g.sum,0)/count:null;
-  return [['Competiciones con score',groups.length],['Jugadores con score',count],['Score medio',mean]].map(([label,value])=>'<div class="distribution-kpi"><span>'+label+'</span><strong>'+number(value)+'</strong></div>').join('');
+  const count=groups.reduce((sum,g)=>sum+g.count,0);
+  const minutes=groups.reduce((sum,g)=>sum+g.minutes,0);
+  const mean=minutes?groups.reduce((sum,g)=>sum+g.weightedTotal,0)/minutes:null;
+  return [['Competiciones con score',groups.length],['Fichas con score',count],['Media ponderada',mean]].map(([label,value])=>'<div class="distribution-kpi"><span>'+label+'</span><strong>'+number(value)+'</strong></div>').join('');
  }
  function scatterHTML(result,x,y,{hidden=new Set(),viewport:requested}={}){
   const view=(node?require('./chart-zoom.js'):root.GradaChartZoom).viewport(requested),points=result.points.filter(p=>!hidden.has(p.league));

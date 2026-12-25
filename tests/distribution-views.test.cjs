@@ -1,14 +1,14 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),D=require('../dist/distributions');
 function distributions(){
- const players=[['laliga',0],['laliga',1],['portugal',0],['portugal',0],['portugal',1],['portugal',1],['serie-a',0.9]].map(([league_key,score],i)=>({id:String(i),league_key,score}));
+ const players=[['laliga',0],['laliga',1],['portugal',0],['portugal',0],['portugal',1],['portugal',1],['serie-a',0.9]].map(([league_key,score],i)=>({id:String(i),league_key,score,minutes:i===1?2000:200}));
  return D.histograms({data:{metadata:{},players},players:new Map(players.map(p=>[p,{score:p.score,profileKey:'DEL'}]))});
 }
-test('aligned boxplots order by median, expose exact quartiles and never overlay league rows',()=>{
+test('aligned boxplots order by minutes-weighted mean, expose exact quartiles and never overlay league rows',()=>{
  const groups=distributions(),before=JSON.stringify(groups),html=D.histogramHTML(groups,{legend:false});
- assert(html.includes('data-score-min="0" data-score-max="1"'));assert.equal((html.match(/data-distribution-trace=/g)||[]).length,3);assert(html.indexOf('data-distribution-trace="serie-a"')<html.indexOf('data-distribution-trace="laliga"'));assert(!html.includes('data-distribution-series='));assert(html.includes('mediana 0,9'));assert(html.includes('mitad central 0,250 a 0,750'));assert.equal(JSON.stringify(groups),before);
+ assert(html.includes('data-score-min="0" data-score-max="1"'));assert.equal((html.match(/data-distribution-trace=/g)||[]).length,3);assert(html.indexOf('data-distribution-trace="laliga"')<html.indexOf('data-distribution-trace="serie-a"'));assert(!html.includes('data-distribution-series='));assert(html.includes('mediana 0,9'));assert(html.includes('mitad central 0,250 a 0,750'));assert.equal(JSON.stringify(groups),before);
  const hidden=D.histogramHTML(groups,{hidden:new Set(['serie-a'])});assert(!hidden.includes('data-distribution-trace="serie-a"'));assert(hidden.includes('data-score-min="0" data-score-max="1"'));assert(hidden.includes('data-distribution-series="serie-a" aria-pressed="false"'));assert(hidden.includes('data-distribution-reset="true"'));
- const zero={...groups[0],id:'zero',min:0,max:0,mean:0,median:0,p25:0,p75:0};const degenerate=D.histogramHTML([zero]);assert(!/NaN|undefined/.test(degenerate));assert(degenerate.includes('width="0"'));assert(degenerate.includes('mínimo 0,000'));
+ const zero={...groups[0],id:'zero',min:0,max:0,mean:0,weightedMean:0,median:0,p25:0,p75:0};const degenerate=D.histogramHTML([zero]);assert(!/NaN|undefined/.test(degenerate));assert(degenerate.includes('width="0"'));assert(degenerate.includes('mínimo 0,000'));
 });
 test('shared legend is separate and keeps hidden states while all rows can be hidden safely',()=>{
  const groups=distributions(),hidden=new Set(groups.map(g=>g.id));assert(D.legendHTML(groups,{hidden}).includes('aria-pressed="false"'));assert(D.histogramHTML(groups,{hidden}).includes('Activa alguna liga'));assert(D.heatmapHTML(groups,{hidden}).includes('Muestra alguna liga'));
