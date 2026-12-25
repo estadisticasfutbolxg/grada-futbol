@@ -684,7 +684,10 @@ function calendarTable(entries,partial){
     const matches=entries.flatMap(({league,days})=>days[index].count?[{league,count:days[index].count}]:[]);
     const total=matches.reduce((sum,match)=>sum+match.count,0);
     const competitions=matches.length
-      ? '<ul>'+matches.map(({league,count})=>'<li>'+esc(league)+' <b>'+count+'</b></li>').join('')+'</ul>'
+      ? '<ul>'+matches.map(({league,count})=>{
+        const icon=league.kind==='tournament'?'<span class="calendar-trophy" aria-hidden="true">🏆</span>':'';
+        return '<li><span class="calendar-competition">'+icon+GradaBranding.leagueLabel(league.id,league.name)+'</span><b>'+count+'</b></li>';
+      }).join('')+'</ul>'
       : partial?'Sin partidos confirmados':'Sin partidos';
     return '<tr><th scope="row"><time datetime="'+esc(date)+'">'+esc(calendarDate.format(new Date(date+'T00:00:00Z')))+'</time></th><td>'+competitions+'</td><td>'+total+(partial?' <small>parcial</small>':'')+'</td></tr>';
   });
@@ -719,7 +722,7 @@ async function renderCalendar(retryFailed=false){
         if(!payload.days.every(day=>/^\d{4}-\d{2}-\d{2}$/.test(day.date)&&Number.isSafeInteger(day.count)&&day.count>=0))continue;
         const reference=calendarResults.values().next().value;
         if(reference&&payload.days.some((day,index)=>day.date!==reference.days[index].date))continue;
-        calendarResults.set(league.id,{league:league.name,days:payload.days});
+        calendarResults.set(league.id,{league,days:payload.days});
       }catch(_){/* Leave this competition available for retry. */}
     }
   }

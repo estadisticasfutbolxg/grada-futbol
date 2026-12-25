@@ -72,14 +72,14 @@ test('summary displays each day with all leagues and tournaments, and retries on
  await h.run('renderCalendar()');
  const rows=()=>h.node('#calendar-results').innerHTML;
  assert.equal((rows().match(/<tr>/g)||[]).length,15);
- assert.match(rows(),/LaLiga <b>2<\/b>/);
+ assert.match(rows(),/\/assets\/flags\/es\.svg.*LaLiga.*<b>2<\/b>/);
  assert.match(rows(),/<td>2 <small>parcial<\/small><\/td>/);
  assert.match(h.node('#calendar-status').textContent,/Champions League/);
  assert.equal(h.node('#calendar-retry').hidden,false);
  calls.length=0;fail=false;
  await h.node('#calendar-retry').onclick();
  assert.deepEqual(calls,['champions-league']);
- assert.match(rows(),/Champions League <b>3<\/b>/);
+ assert.match(rows(),/calendar-trophy.*Champions League.*<b>3<\/b>/);
  assert.match(rows(),/<td>5<\/td>/);
  assert.match(rows(),/Sin partidos<\/td><td>0<\/td>/);
  assert.equal(h.node('#calendar-retry').hidden,true);
