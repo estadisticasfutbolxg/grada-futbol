@@ -691,7 +691,7 @@ function calendarTable(entries,partial){
       : partial?'Sin partidos confirmados':'Sin partidos';
     return '<tr><th scope="row"><time datetime="'+esc(date)+'">'+esc(calendarDate.format(new Date(date+'T00:00:00Z')))+'</time></th><td>'+competitions+'</td><td>'+total+(partial?' <small>parcial</small>':'')+'</td></tr>';
   });
-  return '<table class="calendar-counts"><thead><tr><th scope="col">Día</th><th scope="col">Liga o torneo</th><th scope="col">Total del día</th></tr></thead><tbody>'+rows.join('')+'</tbody></table><p class="note">Fuente ESPN · horario de Madrid</p>';
+  return '<table class="calendar-counts"><thead><tr><th scope="col">Día</th><th scope="col">Liga o torneo</th><th scope="col">Total del día</th></tr></thead><tbody>'+rows.join('')+'</tbody></table><p class="note">Incluye partidos pendientes, en juego y terminados. Fuente ESPN · horario de Madrid</p>';
 }
 
 async function renderCalendar(retryFailed=false){

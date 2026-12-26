@@ -117,7 +117,7 @@ async function handle(request,assets,{cache=sharedCache(),fetcher=fetch,now=Date
    if([...url.searchParams].length!==1||!league)return json({error:'Competición no admitida.'},400);
    const checkedAt=now();
    const date=calendar.madridDay(checkedAt);
-   const key=url.origin+'/api/calendar?league='+id+'&from='+date;
+   const key=url.origin+'/api/calendar?league='+id+'&from='+date+'&scope=day-total';
    try{
     const cached=await cache.match(key);
     if(cached?.ok)return privateResponse(cached);

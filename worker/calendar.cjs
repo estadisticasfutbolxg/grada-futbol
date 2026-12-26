@@ -4,6 +4,7 @@ const {textResponse}=require('./providers.cjs');
 const dateFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Madrid',year:'numeric',month:'2-digit',day:'2-digit'});
 const madridDay=time=>dateFormat.format(time);
 const dayOffset=(day,offset)=>new Date(Date.parse(day+'T00:00:00Z')+offset*86400000).toISOString().slice(0,10);
+const removedStatuses=new Set(['STATUS_POSTPONED','STATUS_CANCELED','STATUS_CANCELLED','STATUS_ABANDONED']);
 
 async function daily(league,date,fetcher,signal){
  const url='https://site.api.espn.com/apis/site/v2/sports/soccer/'+league.espn+'/scoreboard?limit=100&dates='+date.replaceAll('-','');
@@ -32,11 +33,13 @@ async function upcoming(league,{fetcher=fetch,now=Date.now(),from=madridDay(now)
  catch(error){controller.abort();throw error;}
  const seen=new Set();
  for(const event of pages.flat()){
-  if(event.status?.type?.name!=='STATUS_SCHEDULED'||event.status.type.completed===true)continue;
+  const status=event.status?.type;
+  if(removedStatuses.has(status?.name))continue;
+  if(!['pre','in','post'].includes(status?.state))continue;
   const time=Date.parse(event.date);
   if(!/^\d{1,12}$/.test(String(event.id))||!Number.isFinite(time))throw Error('Partido programado sin fecha válida.');
   const day=byDate.get(madridDay(time));
-  if(!day||seen.has(String(event.id))||time<now&&event.competitions?.[0]?.timeValid!==false)continue;
+  if(!day||seen.has(String(event.id)))continue;
   seen.add(String(event.id));
   day.count++;
  }
