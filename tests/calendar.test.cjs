@@ -8,12 +8,13 @@ const route='https://grada.test/api/calendar?league=laliga';
 
 function mockFetch(){
  const days=[];
- const match=(id,date,name='STATUS_SCHEDULED')=>({id,date,status:{type:{name}}});
+ const match=(id,date,name='STATUS_SCHEDULED',state='pre')=>({id,date,status:{type:{name,state,completed:name==='STATUS_FULL_TIME'}}});
  const late=match('12','2026-03-28T23:30Z');
  const fixtures={
   20260326:[match('10','2026-03-26T23:40Z')],
-  20260327:[match('10','2026-03-26T23:40Z'),match('11','2026-03-27T18:00Z','STATUS_POSTPONED')],
-  20260328:[late,match('13','2026-03-28T13:00Z','STATUS_FULL_TIME')],
+  20260327:[match('10','2026-03-26T23:40Z'),match('11','2026-03-27T18:00Z','STATUS_POSTPONED','post'),
+   match('16','2026-03-27T13:00Z','STATUS_CANCELED','post'),match('17','2026-03-27T15:00Z','STATUS_ABANDONED','post')],
+  20260328:[late,match('13','2026-03-28T13:00Z','STATUS_FULL_TIME','post')],
   20260329:[late,match('14','2026-03-29T22:30Z')],
   20260410:[match('15','2026-04-10T18:00Z')]
  };
@@ -28,7 +29,9 @@ function mockFetch(){
 }
 
 test('calendar counts 14 Madrid dates, including the clock change, excludes postponed games and deduplicates',async()=>{
- const {days,fetcher}=mockFetch(),cache=new Map();
+ const {days,fetcher}=mockFetch(),cache=new Map([
+  ['https://grada.test/api/calendar?league=laliga&from=2026-03-27',Response.json({days:[]})]
+ ]);
  const options={now,fetcher,cache:{match:async k=>cache.get(k)?.clone(),put:async(k,v)=>cache.set(k,v.clone())}};
  const result=await app.handle(new Request(route),{},options);
  assert.equal(result.status,200);
@@ -38,12 +41,23 @@ test('calendar counts 14 Madrid dates, including the clock change, excludes post
  assert.equal(body.days.length,14);
  assert.equal(days.length,16);
  assert.deepEqual(body.days.slice(0,4),[
-  {date:'2026-03-27',count:1},{date:'2026-03-28',count:0},
+  {date:'2026-03-27',count:1},{date:'2026-03-28',count:1},
   {date:'2026-03-29',count:1},{date:'2026-03-30',count:1}
  ]);
  assert.deepEqual(body.days.at(-1),{date:'2026-04-09',count:0});
  await app.handle(new Request(route),{},options);
  assert.equal(days.length,16);
+});
+
+test('the first day keeps its seven matches after kickoffs and final whistles',async()=>{
+ const names=['STATUS_FULL_TIME','STATUS_FULL_TIME','STATUS_FULL_TIME','STATUS_HALFTIME','STATUS_IN_PROGRESS','STATUS_SCHEDULED','STATUS_SCHEDULED'];
+ const date='2026-12-26',league={id:'premier-league',espn:'eng.1'};
+ const fetcher=async input=>Response.json({leagues:[{slug:league.espn}],events:new URL(input).searchParams.get('dates')==='20261226'
+  ?names.map((name,i)=>({id:String(i+1),date:date+'T'+(i<3?'12':i<5?'15':'19')+':00Z',
+   status:{type:{name,state:i<3?'post':i<5?'in':'pre',completed:i<3}}})) : []});
+ const {upcoming}=require('../worker/calendar.cjs');
+ const result=await upcoming(league,{fetcher,now:Date.parse(date+'T16:30Z')});
+ assert.deepEqual(result.days[0],{date,count:7});
 });
 
 test('calendar rejects unknown competitions and reports provider errors without inventing zeroes',async()=>{
