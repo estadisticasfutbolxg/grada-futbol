@@ -128,6 +128,9 @@ def build():
     if not analysis_input.is_file():
         raise ValueError('Missing auditable Fantasy regression input')
     files.append(analysis_input)
+    birthdays = ROOT / 'dist/downloads/birthdays.json'
+    if birthdays.is_file():
+        files.append(birthdays)
     # Only bounded local PNG crests and reviewed vector flags are deployable images.
     asset_root = (ROOT / 'dist/assets').resolve()
     for path in sorted((asset_root / 'clubs').glob('*.png')):
