@@ -55,3 +55,17 @@ test('league ranking uses only each competition’s own minutes and retains vali
  assert.match(plot,/media ponderada por minutos 200/);
  assert(!/NaN|undefined/.test(plot));
 });
+test('age distribution counts multi-league players once, keeps zero and excludes unavailable ages',()=>{
+ const players=[17,18,20,21,23,26,30,34,null].map((age,id)=>({age,id,name:'<name>',competitionBreakdown:[{competition:'laliga'},{competition:'austria'}]}));
+ const model={data:{players},players:new Map(players.map((p,i)=>[p,{score:i/10,profileKey:'DEF'}]))};
+ const summary=D.byAge(model,'DEF',p=>p.age,new Set(['laliga']));
+ assert.deepEqual(summary.groups.map(g=>g.players.length),[1,2,1,1,1,1,1]);
+ assert.equal(summary.groups[0].median,0);
+ assert.equal(summary.missing,1);
+ assert.equal(Math.round(summary.groups[1].median*1000),150);
+ const html=D.ageHTML(summary,1);
+ assert.equal((html.match(/<circle /g)||[]).length,2);
+ assert(!html.includes('<name>'));
+ assert.match(D.ageHTML(D.byAge(model,'DEL',p=>p.age)),/Sin jugadores/);
+ assert.match(D.ageHTML(D.byAge(model,'all',p=>p.age,new Set(['laliga','austria']))),/Sin jugadores/);
+});
