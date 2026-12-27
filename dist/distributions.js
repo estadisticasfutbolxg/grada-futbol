@@ -108,5 +108,38 @@
   return '<p class="sub">'+windowPoints.length+' jugadores en esta ventana de '+points.length+' visibles · '+result.excluded+' sin ambos ejes.</p><div class="distribution-chart-frame"><svg class="distribution-scatter" viewBox="0 0 700 460" tabindex="0" role="group" aria-label="'+esc(x)+' frente a '+esc(y)+'; gráfico con zoom" data-x-min="'+view.x0+'" data-x-max="'+view.x1+'" data-y-min="'+view.y0+'" data-y-max="'+view.y1+'"><defs><clipPath id="distribution-scatter-window"><rect x="55" y="50" width="600" height="340"/></clipPath></defs><rect x="55" y="50" width="600" height="340" rx="8" class="distribution-plot-bg"/>'+ticks+'<text x="355" y="445" text-anchor="middle">'+esc(x)+' · percentil</text><text transform="translate(15 220) rotate(-90)" text-anchor="middle">'+esc(y)+' · percentil</text><g clip-path="url(#distribution-scatter-window)">'+dots+'</g></svg></div>'+list;
  }
 
- const api={profiles,rows,histograms,axes,scatter,legendHTML,histogramHTML,heatmapHTML,teamLinesHTML,summaryHTML,overviewHTML,scatterHTML};if(node)module.exports=api;else root.GradaDistributions=api;
+ const bands=['Sub-18','18–20','21–22','23–25','26–29','30–33','34+'];
+ function byAge(model,profile,getAge,hidden=new Set()){
+  const groups=bands.map(label=>({label,players:[]}));
+  let missing=0;
+  for(const {player,profile:p} of rows(model,profile)){
+   const samples=player.competitionBreakdown||[{competition:player.league_key||model.data.metadata.league_key}];
+   if(!samples.some(s=>!hidden.has(s.competition)))continue;
+   const age=getAge(player);
+   if(!Number.isInteger(age)||age<0||player.identityConflict){missing++;continue;}
+   const band=[18,21,23,26,30,34,Infinity].findIndex(limit=>age<limit);
+   groups[band].players.push({age,score:p.score,id:player.id,name:player.name,team:player.team});
+  }
+  for(const group of groups){
+   group.players.sort((a,b)=>a.score-b.score);
+   const values=group.players.map(p=>p.score);
+   if(values.length)[group.low,group.median,group.high]=[.25,.5,.75].map(q=>quantile(values,q));
+  }
+  return {groups,missing};
+ }
+ function ageHTML({groups,missing},selected=-1){
+  const all=groups.flatMap(g=>g.players),points=groups[selected]?.players||all;
+  if(!all.length)return '<p class="empty">Sin jugadores con edad y score para esta selección.</p>';
+  const min=Math.min(...all.map(p=>p.age)),max=Math.max(...all.map(p=>p.age));
+  const x=a=>min===max?371:54+634*(a-min)/(max-min),y=s=>265-240*s;
+  const grid=Array.from({length:6},(_,i)=>'<path d="M54 '+y(i/5)+'H688" stroke="#d7e3db"/><text x="44" y="'+(y(i/5)+4)+'" text-anchor="end">'+i*200+'</text>').join('');
+  const steps=Math.min(10,max-min);
+  const ticks=Array.from({length:steps+1},(_,i)=>{const a=min+Math.round((max-min)*i/(steps||1));return '<text x="'+x(a)+'" y="286" text-anchor="middle">'+a+'</text>';}).join('');
+  const dots=points.map(p=>'<circle data-age-id="'+esc(p.id)+'" cx="'+x(p.age)+'" cy="'+y(p.score)+'" r="4"><title>'+esc(p.name)+' · '+p.age+' años · '+scoreNumber(p.score)+' puntos</title></circle>').join('');
+  const chart='<div class="age-canvas"><svg viewBox="-30 -12 756 340" role="img" aria-label="Score de 0 a 1000 por edad en años"><text x="54" y="14">Score</text>'+grid+ticks+dots+'<text x="371" y="311" text-anchor="middle">Edad en años</text></svg></div>';
+  const ranges=groups.map((g,i)=>'<button type="button" class="age-band" data-band="'+i+'" aria-pressed="'+(selected===i)+'"'+(g.players.length?'':' disabled')+'><span>'+g.label+'</span><svg class="age-track" viewBox="-10 0 1020 20" preserveAspectRatio="none" aria-hidden="true"><rect y="9" width="1000" height="2" fill="#dbe6df"/>'+(g.players.length?'<rect x="'+g.low*1000+'" y="5" width="'+(g.high-g.low)*1000+'" height="10" fill="#76b69b"/><path d="M'+g.median*1000+' 1v18" stroke="#104936" stroke-width="3" vector-effect="non-scaling-stroke"/>':'')+'</svg><strong>'+scoreNumber(g.median)+'</strong><span>'+g.players.length+'</span></button>').join('');
+  const leaders=[...points].sort((a,b)=>b.score-a.score).slice(0,5).map(p=>'<button type="button" class="age-leader" data-age-id="'+esc(p.id)+'"><strong>'+scoreNumber(p.score)+'</strong> '+esc(p.name)+' · '+p.age+' años</button>').join('');
+  return '<p class="sub">'+points.length+' jugadores · '+(groups[selected]?.label||'Todas las edades')+' · '+missing+' sin edad verificada en la selección general. Pulsa una franja para aislarla o vuelve a pulsarla para ver todas.</p><div class="age-grid">'+chart+'<div><div class="age-band age-head"><span>Edad</span><span>0 — 1000</span><span>Mediana</span><span>Jug.</span></div>'+ranges+'<p class="sub">La barra cubre la mitad central de los scores. La marca indica la mediana.</p></div></div><h3>Mejores scores de la selección</h3><div class="age-leaders">'+leaders+'</div>';
+ }
+ const api={byAge,ageHTML,profiles,rows,histograms,axes,scatter,legendHTML,histogramHTML,heatmapHTML,teamLinesHTML,summaryHTML,overviewHTML,scatterHTML};if(node)module.exports=api;else root.GradaDistributions=api;
 })(typeof window==='object'?window:globalThis);

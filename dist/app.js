@@ -103,11 +103,12 @@ const descriptions = {
   interceptions:'Eventos de intercepción de pases rivales.',keypasses:'Pases que generan un tiro: pass.shot_assist en StatsBomb.',
   progressive:'Pases completados con al menos 10 metros de avance longitudinal. Definición de GRADA: 120 unidades de StatsBomb equivalen a 105 metros.'
 };
-Object.assign(labels,GradaFotmob.labels,{radarArea:'Score de jugador (0–1000)',teamArea:'Score de equipo',areaPlayers:'Jugadores ponderados',shotsPer90:'Tiros /90',shotsOnTarget:'Tiros a puerta',league:'Liga',points:'Puntos',goalsPerMatch:'Goles /PJ',xgPerMatch:'xG /PJ',pointsPerMatch:'Puntos /PJ',bigChances:'Grandes ocasiones',bigChancesPerMatch:'Grandes ocasiones /PJ',shotsOnTargetPerMatch:'Tiros a puerta /PJ',goalDifferencePerMatch:'Dif. goles /PJ',xgDifferencePerMatch:'Dif. xG /PJ'});
+Object.assign(labels,GradaFotmob.labels,{age:'Edad (años)',radarArea:'Score de jugador (0–1000)',teamArea:'Score de equipo',areaPlayers:'Jugadores ponderados',shotsPer90:'Tiros /90',shotsOnTarget:'Tiros a puerta',league:'Liga',points:'Puntos',goalsPerMatch:'Goles /PJ',xgPerMatch:'xG /PJ',pointsPerMatch:'Puntos /PJ',bigChances:'Grandes ocasiones',bigChancesPerMatch:'Grandes ocasiones /PJ',shotsOnTargetPerMatch:'Tiros a puerta /PJ',goalDifferencePerMatch:'Dif. goles /PJ',xgDifferencePerMatch:'Dif. xG /PJ'});
 Object.assign(labels,{goalsPer90:'Goles /90 min',assistsPer90:'Asistencias /90 min',savesPer90:'Paradas /90 min'});
 descriptions.goalsPer90='Goles × 90 ÷ minutos de la misma fuente y muestra. No cambia con el modo de la tabla; sin minutos positivos se muestra —.';
 descriptions.assistsPer90='Asistencias × 90 ÷ minutos de la misma fuente y muestra. No cambia con el modo de la tabla; sin minutos positivos se muestra —.';
 descriptions.savesPer90='Paradas por 90 minutos: tasa publicada o paradas × 90 ÷ minutos del mismo proveedor. Se usa el primer proveedor unido inequívocamente que permite verificar esa tasa. Puede diferir de la fuente del total de paradas; no se dividen paradas ESPN por minutos de otro proveedor.';
+descriptions.age='Años cumplidos hoy en Madrid según la fecha de nacimiento de FotMob.';
 descriptions.teamArea=GradaSquads.definition+' Usa los minutos publicados de cada jugador y se recalcula por liga o Todas. Los filtros no cambian los pesos.';descriptions.areaPlayers='Jugadores con score válido y minutos positivos / plantilla asignada. Sin score o sin minutos válidos, el jugador queda pendiente y no participa en el promedio.';
 for(const [key,config] of Object.entries(GradaSquads.unitKeys)){labels[config.area]=config.label;labels[config.coverage]=(config.position||'Ataque')+' ponderados';descriptions[config.area]=GradaSquads.unitDefinition(key);descriptions[config.coverage]='Jugadores con score y minutos positivos / jugadores asignados a este bloque. El filtro numérico usa el número de jugadores ponderados.';}
 const squadMetricKeys=new Set(['teamArea','areaPlayers',...Object.values(GradaSquads.unitKeys).flatMap(c=>[c.area,c.coverage])]);
@@ -182,7 +183,7 @@ function usesUnderstatModels() { return data?.metadata?.primary_source==='Unders
 function primarySource(){return data?.metadata?.primary_source || leagueConfig().primary;}
 function source() { return loaded ? data.metadata.source : 'Sin datos'; }
 function teamStanding(p){if(Object.hasOwn(p,'team_id'))return null;return GradaStandings.lookup(p,{referenceTeams:scoreContext().reference.teams});}
-function metric(p,k) { if(k==='leaguePosition')return teamStanding(p)?.position??null;if(squadMetricKeys.has(k))return squadMetric(p,k);if(k==='radarArea')return radarProfiles.get(p)?.score??null;if(view==='rankings'&&rankingAxisKeys.has(k))return GradaMetrics.metric(p,k,GradaRadar.axis(k).unit);return GradaMetrics.metric(p,k,view==='rankings'?'total':unit); }
+function metric(p,k) { if(k==='age')return birthInfo(p)?.age??null; if(k==='leaguePosition')return teamStanding(p)?.position??null;if(squadMetricKeys.has(k))return squadMetric(p,k);if(k==='radarArea')return radarProfiles.get(p)?.score??null;if(view==='rankings'&&rankingAxisKeys.has(k))return GradaMetrics.metric(p,k,GradaRadar.axis(k).unit);return GradaMetrics.metric(p,k,view==='rankings'?'total':unit); }
 function columnLabel(k,isTeam = isTeamView()) {
   if(k==='radarArea'&&isTeam)return 'Score de equipo';
   if(view==='rankings'&&rankingAxisKeys.has(k))return GradaRadar.axis(k).label;
@@ -376,12 +377,12 @@ function numericRules() {
   for(const rule of rules){
     if(scoreKeys.has(rule.key)&&rule.value!=='')rule.value=Number(rule.value)/1000;
   }
-  return rules;
+  return isTeamView()?rules.filter(r=>r.key!=='age'):rules;
 }
 function addMetricRule() {
   if ($$('#metric-rules .metric-rule').length >= 6) return;
   const row = document.createElement('div'); row.className = 'metric-rule';
-  row.innerHTML = '<select data-rule-key aria-label="Métrica del filtro">'+Object.entries(labels).filter(([k])=>!['name','team','pos','league','tacticalRole','nationality'].includes(k)).map(([k,v])=>'<option value="'+k+'">'+esc(k==='radarArea'&&isTeamView()?columnLabel(k,true):v)+'</option>').join('')+'</select><select data-rule-op aria-label="Comparación"><option value=">=">≥</option><option value=">">&gt;</option><option value="<=">≤</option><option value="<">&lt;</option></select><input data-rule-value type="number" step="any" aria-label="Valor del filtro" placeholder="Valor"><button data-rule-remove class="linkbtn" aria-label="Eliminar filtro">×</button>';
+  row.innerHTML = '<select data-rule-key aria-label="Métrica del filtro">'+Object.entries(labels).filter(([k])=>(k!=='age'||!isTeamView())&&!['name','team','pos','league','tacticalRole','nationality'].includes(k)).map(([k,v])=>'<option value="'+k+'">'+esc(k==='radarArea'&&isTeamView()?columnLabel(k,true):v)+'</option>').join('')+'</select><select data-rule-op aria-label="Comparación"><option value=">=">≥</option><option value=">">&gt;</option><option value="<=">≤</option><option value="<">&lt;</option></select><input data-rule-value type="number" step="any" aria-label="Valor del filtro" placeholder="Valor"><button data-rule-remove class="linkbtn" aria-label="Eliminar filtro">×</button>';
   $('#metric-rules').append(row); $('#add-rule').disabled = $$('#metric-rules .metric-rule').length >= 6;
 }
 function standingContext(standing){
@@ -451,7 +452,7 @@ function rows() {
     if(!GradaExplore.matchesTeams(p,selectedClubs,teams(),{team:isTeamView()}))return false;
     if(!isTeamView()&&!GradaRoles.matches(p,$('#rolefilter').value))return false;
     if(view==='rankings'&&!GradaScores.eligible(scoreModel,p,def,rankingMinimum,{includePending:isTeamView()}))return false;
-    return GradaFilters.textMatches(p,search)&&GradaFilters.matches(p,rules,(record,key)=>(key==='leaguePosition'||key==='radarArea'||squadMetricKeys.has(key))?metric(record,key):GradaMetrics.metric(record,key,'total'));
+    return GradaFilters.textMatches(p,search)&&GradaFilters.matches(p,rules,(record,key)=>(key==='age'||key==='leaguePosition'||key==='radarArea'||squadMetricKeys.has(key))?metric(record,key):GradaMetrics.metric(record,key,'total'));
   }).sort((a,b)=>compare(a,b));
 }
 // A body-level tooltip stays visible outside the horizontally scrolling table.
@@ -693,6 +694,21 @@ function renderDistributions(){
   if(!keys.includes(analysisX))analysisX=keys[0]||'';if(!keys.includes(analysisY))analysisY=keys.find(k=>k!==analysisX)||analysisX;
   for(const [id,value]of [['#analysis-x',analysisX],['#analysis-y',analysisY]]){$(id).innerHTML=axes.map(a=>'<option value="'+esc(a.key)+'">'+esc(a.label)+'</option>').join('');$(id).value=value;$(id).disabled=!axes.length;}
   const groups=GradaDistributions.histograms(scoreModel,analysisProfile),chartOptions={hidden:hiddenDistributionLeagues};
+  const day=calendarMadridDay.format(new Date());
+  const ages=GradaDistributions.byAge(scoreModel,analysisProfile,p=>birthInfo(p,day)?.age,hiddenDistributionLeagues);
+  const panel=$('#age-analysis');
+  function drawAges(selected=-1){
+    panel.innerHTML=GradaDistributions.ageHTML(ages,selected);
+    panel.onclick=event=>{
+      const band=event.target.closest('[data-band]'),player=event.target.closest('[data-age-id]');
+      if(band){
+        const index=Number(band.dataset.band);
+        drawAges(selected===index?-1:index);
+        panel.querySelector('[data-band="'+index+'"]')?.focus({preventScroll:true});
+      }else if(player)detail(player.dataset.ageId,false);
+    };
+  }
+  drawAges();
   $('#analysis-kpis').innerHTML=GradaDistributions.overviewHTML(groups);
   $('#analysis-legend').innerHTML=GradaDistributions.legendHTML(groups,chartOptions);
   $('#analysis-histograms').innerHTML=GradaDistributions.histogramHTML(groups,{...chartOptions,legend:false});
