@@ -20,7 +20,7 @@ test('domestic and global XI use identical canonical scores, equal player weight
  assert(Math.abs(global.score-f.rows.reduce((n,r)=>n+r.score*r.player.minutes,0)/f.rows.reduce((n,r)=>n+r.player.minutes,0))>0.01);
  for(const s of global.slots){assert(formations.evidence(s.candidate,s.role));const p=f.canonical.find(p=>p.id===s.candidate.player.id);assert.equal(s.candidate.score,f.model.players.get(p).score);}
  assert.equal(JSON.stringify([f.model.data,f.datasets]),before);assert(!f.rows.some(r=>r.player.nationality));
- for(const value of f.model.players.values())value.score=0;const zero=ideal.build(f.model,{datasets:f.datasets});assert(zero.groups[0].complete);assert.equal(zero.groups[0].score,0);assert(ideal.ranking(zero).includes('0,000'));
+ for(const value of f.model.players.values())value.score=0;const zero=ideal.build(f.model,{datasets:f.datasets});assert(zero.groups[0].complete);assert.equal(zero.groups[0].score,0);assert(ideal.ranking(zero).includes('class="national-score">0<'));
 });
 test('canonical season minutes and score include every competition while local minutes never reweight the XI',()=>{
  const f=fixture(),p=f.rows[10].player,canonical=f.canonical[10],profile=f.model.players.get(canonical);p.minutes=150;canonical.minutes=150;profile.scoreSample={minutes:250,competitions:[{competition:'laliga'},{competition:'champions-league'}]};profile.score=0.81234567;

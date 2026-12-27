@@ -45,7 +45,7 @@
   }
   return {points,excluded:available.length-points.length};
  }
- const scoreNumber=value=>Number.isFinite(value)?new Intl.NumberFormat('es-ES',{minimumFractionDigits:3,maximumFractionDigits:3}).format(value):'—';
+ const scoreNumber=value=>Number.isFinite(value)?String(Math.round(value*1000)):'—';
  const groupOrder=(a,b)=>(b.weightedMean??-1)-(a.weightedMean??-1)||a.name.localeCompare(b.name,'es')||a.id.localeCompare(b.id);
  const frequencyMaximum=groups=>Math.min(100,Math.max(10,Math.ceil(Math.max(0,...groups.flatMap(g=>g.bins.map(n=>n/g.count*100)))/10)*10));
  function legendHTML(groups,{hidden=new Set()}={}){
@@ -55,7 +55,7 @@
  function histogramHTML(groups,{hidden=new Set(),legend=true}={}){
   if(!groups.length)return '<p class="empty">No hay scores disponibles para esta selección.</p>';
   const ordered=[...groups].sort(groupOrder),visible=ordered.filter(g=>!hidden.has(g.id)),height=96+visible.length*42,x=value=>230+value*600,bottom=height-40;
-  const grid=Array.from({length:11},(_,i)=>'<path d="M'+x(i/10)+' 26V'+bottom+'" class="distribution-gridline"/><text x="'+x(i/10)+'" y="'+(bottom+24)+'" text-anchor="middle">'+number(i/10)+'</text>').join('');
+  const grid=Array.from({length:11},(_,i)=>'<path d="M'+x(i/10)+' 26V'+bottom+'" class="distribution-gridline"/><text x="'+x(i/10)+'" y="'+(bottom+24)+'" text-anchor="middle">'+scoreNumber(i/10)+'</text>').join('');
   const rows=visible.map((g,i)=>{
    const y=49+i*42,description=g.name+' · '+g.count+' jugadores · mediana '+scoreNumber(g.median)+' · media ponderada por minutos '+scoreNumber(g.weightedMean)+' · mitad central '+scoreNumber(g.p25)+' a '+scoreNumber(g.p75)+' · mínimo '+scoreNumber(g.min)+' · máximo '+scoreNumber(g.max);
    const mean=Number.isFinite(g.weightedMean)?'<circle cx="'+x(g.weightedMean)+'" cy="'+y+'" r="4" fill="white" stroke="'+color(g.id)+'" stroke-width="2"/>':'';
@@ -67,9 +67,9 @@
   if(!groups.length)return '<p class="empty">No hay scores disponibles para esta selección.</p>';
   const visible=[...groups].filter(g=>!hidden.has(g.id)).sort(groupOrder),maximum=frequencyMaximum(groups);
   if(!visible.length)return '<p class="empty">Muestra alguna liga en la leyenda para comparar sus tramos.</p>';
-  const headers=Array.from({length:10},(_,i)=>'<th scope="col">'+number(i/10)+'–'+number((i+1)/10)+'</th>').join('');
+  const headers=Array.from({length:10},(_,i)=>'<th scope="col">'+scoreNumber(i/10)+'–'+scoreNumber((i+1)/10)+'</th>').join('');
   const rows=visible.map(g=>'<tr><th scope="row">'+esc(g.name)+'<small>'+g.count+' jugadores</small></th>'+g.bins.map((n,i)=>{
-   const percentage=n/g.count*100,level=percentage===0?0:Math.min(5,Math.max(1,Math.ceil(percentage/maximum*5))),label=g.name+' · score '+number(i/10)+'–'+number((i+1)/10)+' · '+n+' de '+g.count+' jugadores · '+new Intl.NumberFormat('es-ES',{maximumFractionDigits:1}).format(percentage)+' %';
+   const percentage=n/g.count*100,level=percentage===0?0:Math.min(5,Math.max(1,Math.ceil(percentage/maximum*5))),label=g.name+' · score '+scoreNumber(i/10)+'–'+scoreNumber((i+1)/10)+' · '+n+' de '+g.count+' jugadores · '+new Intl.NumberFormat('es-ES',{maximumFractionDigits:1}).format(percentage)+' %';
    return '<td class="distribution-frequency frequency-level-'+level+'" title="'+esc(label)+'" data-frequency="'+percentage+'">'+new Intl.NumberFormat('es-ES',{maximumFractionDigits:1}).format(percentage)+' %</td>';
   }).join('')+'</tr>').join('');
   return '<p class="sub">Más oscuro significa más jugadores en ese tramo. Cada fila suma el 100 %. Escala de color común: 0–'+number(maximum)+' %.</p><div class="tablewrap"><table class="distribution-heatmap" data-frequency-maximum="'+maximum+'"><thead><tr><th scope="col">Score / competición</th>'+headers+'</tr></thead><tbody>'+rows+'</tbody></table></div>';
@@ -90,13 +90,13 @@
  function summaryHTML(groups){
   if(!groups.length)return '<p class="empty">No hay scores disponibles para esta selección.</p>';
   const columns=[['weightedMean','Media ponderada','Score medio ponderado por minutos en esa competición'],['count','Jugadores','Número de jugadores con score'],['mean','Media simple','Promedio de scores con el mismo peso por jugador'],['median','Mediana','Score central del grupo'],['p25','25 %','Aproximadamente el 25 % tiene un score inferior'],['p75','75 %','Aproximadamente el 75 % tiene un score inferior'],['p90','90 %','Umbral aproximado del 10 % con mayor score'],['min','Mínimo','Menor score disponible'],['max','Máximo','Mayor score disponible']];
-  return '<div class="tablewrap"><table class="distribution-summary"><thead><tr><th scope="col">Liga o torneo</th>'+columns.map(([key,label,title])=>'<th scope="col"'+(key==='weightedMean'?' aria-sort="descending"':'')+' title="'+title+'">'+label+'</th>').join('')+'</tr></thead><tbody>'+[...groups].sort(groupOrder).map(g=>'<tr><th scope="row"><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="5" fill="'+color(g.id)+'"/></svg>'+esc(g.name)+'</th>'+columns.map(([key])=>'<td>'+(key==='weightedMean'?'<strong>'+scoreNumber(g[key])+'</strong>':number(g[key]))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+  return '<div class="tablewrap"><table class="distribution-summary"><thead><tr><th scope="col">Liga o torneo</th>'+columns.map(([key,label,title])=>'<th scope="col"'+(key==='weightedMean'?' aria-sort="descending"':'')+' title="'+title+'">'+label+'</th>').join('')+'</tr></thead><tbody>'+[...groups].sort(groupOrder).map(g=>'<tr><th scope="row"><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="5" fill="'+color(g.id)+'"/></svg>'+esc(g.name)+'</th>'+columns.map(([key])=>'<td>'+(key==='weightedMean'?'<strong>'+scoreNumber(g[key])+'</strong>':key==='count'?number(g[key]):scoreNumber(g[key]))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
  }
  function overviewHTML(groups){
   const count=groups.reduce((sum,g)=>sum+g.count,0);
   const minutes=groups.reduce((sum,g)=>sum+g.minutes,0);
   const mean=minutes?groups.reduce((sum,g)=>sum+g.weightedTotal,0)/minutes:null;
-  return [['Competiciones con score',groups.length],['Fichas con score',count],['Media ponderada',mean]].map(([label,value])=>'<div class="distribution-kpi"><span>'+label+'</span><strong>'+number(value)+'</strong></div>').join('');
+  return [['Competiciones con score',groups.length],['Fichas con score',count],['Media ponderada',mean]].map(([label,value])=>'<div class="distribution-kpi"><span>'+label+'</span><strong>'+(label==='Media ponderada'?scoreNumber(value):number(value))+'</strong></div>').join('');
  }
  function scatterHTML(result,x,y,{hidden=new Set(),viewport:requested}={}){
   const view=(node?require('./chart-zoom.js'):root.GradaChartZoom).viewport(requested),points=result.points.filter(p=>!hidden.has(p.league));

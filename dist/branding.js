@@ -22,6 +22,10 @@
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const initials=name=>String(name||'?').trim().split(/\s+/).map(word=>[...word][0]||'').slice(0,2).join('').toLocaleUpperCase('es');
   function country(league){return Object.hasOwn(countries,league)?{...countries[league]}:null;}
+  function competitionName(id,name){
+    const item=country(id);
+    return item?name+' · '+item.name:name;
+  }
   function flag(league){
     const item=country(league);
     return item?'<img class="country-flag" data-country-flag src="/assets/flags/'+item.code+'.svg" width="20" height="15" alt="" aria-hidden="true">':'';
@@ -73,6 +77,6 @@
       else if(image?.matches?.('img[data-country-flag]'))image.hidden=true;
     },true);
   }
-  const api={country,flag,countryLabel,leagueLabel,crestPath,clubIcon,teamLabel,playerClub,init};
+  const api={country,competitionName,flag,countryLabel,leagueLabel,crestPath,clubIcon,teamLabel,playerClub,init};
   if(node)module.exports=api;else root.GradaBranding=api;
 })(typeof window==='object'?window:globalThis);

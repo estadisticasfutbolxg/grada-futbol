@@ -7,7 +7,7 @@ test('score is physically before rank and names, including an active team unit; 
 });
 test('brief help stays compact while retaining the measure and rate meaning',()=>{
  const full='Una definición con mucho contexto '.repeat(50);assert(explore.shortHelp('tackles',full).length<=170);
- assert(explore.shortHelp('xg',full,{per90:true}).startsWith('Por 90 minutos.'));assert.match(explore.shortHelp('radarArea',full),/0 y 1/);
+ assert(explore.shortHelp('xg',full,{per90:true}).startsWith('Por 90 minutos.'));assert.match(explore.shortHelp('radarArea',full),/0 y 1000/);
  assert.match(explore.shortHelp('radarArea',full,{team:true}),/ponderada por minutos/);assert.match(explore.shortHelp('savepct','Paradas divididas entre tiros a puerta. Más contexto.'),/tiros a puerta\.$/);
 });
 test('multi-club filter uses OR over canonical IDs, preserves all on empty and never attributes transfers to one club',()=>{

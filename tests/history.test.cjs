@@ -76,7 +76,13 @@ test('refresh report ranks ten gains and losses per type and compares only valid
  assert.equal(H.scoreMovements({...current,leagues:[]},previous).player.up.length,0);
  const html=H.scoreMovementsHTML(current,previous);
  assert.match(html,/&lt;12&gt;/);
- assert.match(html,/\+0,120/);
- assert.match(html,/−0,120/);
+ assert.match(html,/\+120/);
+ assert.match(html,/−120/);
  assert.doesNotMatch(html,/Missing score/);
+});
+test('point labels preserve normalized values and distinguish missing scores',()=>{
+ const history=require('../dist/history.js');
+ assert.deepEqual([null,0,.12349,.12351,1].map(history.fmt),['—','0','123','124','1000']);
+ assert.match(history.deltaHTML({value:.023}),/history-up[^>]*>\+23</);
+ assert.match(history.deltaHTML({value:-.023}),/history-down[^>]*>−23</);
 });

@@ -10,7 +10,7 @@ function client({baselineScore=.2,liveScore=null,customScore=null,canSave=true,e
 }
 test('loads durable history, shows a signed change only for the matching live score, and graphs updates',async()=>{
  const c=client();assert(await c.controller.load());assert.equal(c.changed(),1);assert(c.get('history-entity').innerHTML.includes('Isolated test player'));
- assert(await c.controller.save(true));assert(c.controller.delta('player:100',.5,snapshot().leagues).includes('Primera captura'));assert(await c.controller.save(true));assert(c.controller.delta('player:100',.6,snapshot().leagues).includes('+0,100'));
+ assert(await c.controller.save(true));assert(c.controller.delta('player:100',.5,snapshot().leagues).includes('Primera captura'));assert(await c.controller.save(true));assert(c.controller.delta('player:100',.6,snapshot().leagues).includes('+100'));
  assert.equal(c.controller.delta('player:100',.9,snapshot().leagues),'','do not show stale changes next to another score');assert.equal(c.controller.delta('player:100',.5,['laliga']),'');
  assert.equal(c.controller.delta('player:100',.5,snapshot().leagues,null,'POR'),'');
  await c.controller.open();assert(c.get('history-chart').innerHTML.includes('<circle'));assert(c.get('history-table').innerHTML.includes('Ver datos'));assert(c.get('history-series-note').textContent.includes('Eje vertical ajustado'));
@@ -24,9 +24,9 @@ test('a storage failure preserves immutable pending captures and retries them be
 
 test('current session and last snapshot are distinct, and saving preserves the earlier value',async()=>{
  const c=client({baselineScore:.718,liveScore:.702,customScore:.702});await api.handle(new Request('https://grada.test/api/history',{method:'POST',headers:{'oai-authenticated-user-id':'owner','oai-authenticated-user-email':'owner@example.test',Origin:'https://grada.test','Content-Type':'application/json'},body:JSON.stringify(snapshot({score:.718,createdAt:'2026-12-08T12:00:00.000Z'}))}),c.env,{now:()=>Date.parse(moment)});await c.controller.load();await c.controller.open();
- const before=c.get('history-current').innerHTML;assert(before.includes('0,702'));assert(before.includes('0,718'));assert(before.includes('−0,016'));assert(before.includes('Solo hay una captura propia'));assert(before.includes('no representa un cambio'));
+ const before=c.get('history-current').innerHTML;assert(before.includes('702'));assert(before.includes('718'));assert(before.includes('−16'));assert(before.includes('Solo hay una captura propia'));assert(before.includes('no representa un cambio'));
  assert.equal(c.get('history-save-current').hidden,false);await c.get('history-save-current').onclick();
- const after=c.get('history-current').innerHTML;assert(after.includes('coincide'));assert(!after.includes('0,718'));
+ const after=c.get('history-current').innerHTML;assert(after.includes('coincide'));assert(!after.includes('718'));
  const series=await(await api.handle(new Request('https://grada.test/api/history/series?key=player:100',{headers:{'oai-authenticated-user-id':'owner','oai-authenticated-user-email':'owner@example.test'}}),c.env,{now:()=>Date.parse(moment)+300000})).json();assert.deepEqual(series.points.map(p=>p.entry.score),[.702,.718]);assert.equal(c.env.BUCKET.objects.size,3);
 });
 
@@ -61,7 +61,7 @@ test('comparison offers only shared measures and a failed search keeps the curre
 
 test('automatic first capture uses session data, excludes the published reference and runs once',async()=>{
  const c=client({baselineScore:.718,liveScore:.702,customScore:.702});const results=await Promise.all([c.controller.initialize(),c.controller.initialize()]);assert(results.every(Boolean));
- assert.equal(c.built(),1);assert.equal(c.env.BUCKET.objects.size,2);await c.controller.open();assert(c.get('history-current').innerHTML.includes('coincide'));assert(!c.get('history-table').innerHTML.includes('0,718'));assert(c.get('history-table').innerHTML.includes('0,702'));assert(c.get('history-series-note').textContent.includes('una captura propia'));assert(c.controller.delta('player:100',.702,snapshot().leagues).includes('Primera captura'));
+ assert.equal(c.built(),1);assert.equal(c.env.BUCKET.objects.size,2);await c.controller.open();assert(c.get('history-current').innerHTML.includes('coincide'));assert(!c.get('history-table').innerHTML.includes('718'));assert(c.get('history-table').innerHTML.includes('702'));assert(c.get('history-series-note').textContent.includes('una captura propia'));assert(c.controller.delta('player:100',.702,snapshot().leagues).includes('Primera captura'));
  await c.controller.initialize();assert.equal(c.built(),1);assert.equal(c.env.BUCKET.objects.size,2);
 });
 
@@ -75,7 +75,7 @@ test('a normal refresh waits for initialization and still records its own update
 test('leagues can be selected and compared and are not copied back into persisted snapshots',async()=>{
  const c=client({extraTeams:true});await c.controller.save(true);c.get('history-kind').value='league';await c.get('history-kind').onchange();assert(c.get('history-entity').innerHTML.includes('league:laliga'));assert(c.get('history-series-note').textContent.includes('cada club pesa igual'));
  c.get('history-entity').value='league:laliga';await c.get('history-entity').onchange();c.get('history-pin').onclick();c.get('history-entity').value='league:premier-league';await c.get('history-entity').onchange();assert(c.get('history-chart').innerHTML.includes('league:laliga'));assert(c.get('history-chart').innerHTML.includes('league:premier-league'));
- c.get('history-metric').value='DEF';await c.get('history-metric').onchange();assert(c.get('history-chart').innerHTML.includes('0,600'));assert(await c.controller.save(true));assert.equal(c.controller.pending.length,0);assert(c.get('history-series-note').textContent.includes('Eje vertical ajustado'));
+ c.get('history-metric').value='DEF';await c.get('history-metric').onchange();assert(c.get('history-chart').innerHTML.includes('600'));assert(await c.controller.save(true));assert.equal(c.controller.pending.length,0);assert(c.get('history-series-note').textContent.includes('Eje vertical ajustado'));
 });
 
 test('starts with the five best latest scores, allows adding a sixth and removing, preserves manual choices and restores defaults',async()=>{
@@ -120,22 +120,22 @@ test('live top five and phone labels follow current scores even across the 0.9 b
  assert(!get('history-selection').innerHTML.includes('player:100'));
  get('history-entity').value='player:100';await get('history-entity').onchange();
  await get('history-clear').onclick();
- assert.match(get('history-selection').innerHTML,/Actual 0,842.*Guardado 0,904/);
- assert.match(get('history-chart').innerHTML,/0,842 · actual/);
- assert.match(get('history-chart').innerHTML,/0,904/);
+ assert.match(get('history-selection').innerHTML,/Actual 842.*Guardado 904/);
+ assert.match(get('history-chart').innerHTML,/842 · actual/);
+ assert.match(get('history-chart').innerHTML,/904/);
  assert.equal((get('history-chart').innerHTML.match(/<circle /g)||[]).length,1);
- assert.match(get('history-table').innerHTML,/0,904/);
- assert.doesNotMatch(get('history-table').innerHTML,/0,842/);
+ assert.match(get('history-table').innerHTML,/904/);
+ assert.doesNotMatch(get('history-table').innerHTML,/842/);
  assert.equal(controller.delta('player:100',.842,saved.leagues),'');
  get('history-chart').onclick({target:{closest:()=>({dataset:{historySeries:'player:100',historyAt:'current'}})}});
- assert.match(get('history-point-info').innerHTML,/Actual 0,842/);
+ assert.match(get('history-point-info').innerHTML,/Actual 842/);
  live[0].score=0;
  await get('history-reload').onclick();assert.equal(syncs,1);
- assert.match(get('history-selection').innerHTML,/Actual 0,000/);
+ assert.match(get('history-selection').innerHTML,/Actual 0/);
  assert.equal(saved.entities[0].score,.904);
  live[0].score=null;
  await controller.open();
  assert.match(get('history-selection').innerHTML,/Actual —/);
  assert.doesNotMatch(get('history-chart').innerHTML,/data-history-at="current"/);
- assert.match(get('history-chart').innerHTML,/0,904 · anterior/);
+ assert.match(get('history-chart').innerHTML,/904 · anterior/);
 });

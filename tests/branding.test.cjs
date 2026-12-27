@@ -31,3 +31,8 @@ test('load and failure handlers reveal the real crest or neutral fallback withou
  const flag={matches:s=>s==='img[data-country-flag]',hidden:false};listeners.get('error')({target:flag});assert.equal(flag.hidden,true);
  assert.doesNotThrow(()=>listeners.get('error')({target:{}}));
 });
+test('league choices distinguish homonyms without modifying competition IDs',()=>{
+ assert.equal(branding.competitionName('bundesliga','Bundesliga'),'Bundesliga · Alemania');
+ assert.equal(branding.competitionName('austria','Bundesliga'),'Bundesliga · Austria');
+ assert.equal(branding.competitionName('all','Todas'),'Todas');
+});
