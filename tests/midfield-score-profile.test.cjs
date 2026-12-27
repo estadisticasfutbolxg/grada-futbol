@@ -40,7 +40,7 @@ test('unknown profiles are explicit general scores and do not fabricate subgroup
 test('rendered radar shows the same declared offensive profile, offensive axes and single score',()=>{
  const data=fixture(),model=scores.build(data),p=data.players.at(-1),profile=model.players.get(p),root={GradaRadar:radar,GradaMetrics:metrics};
  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../dist/components.js'),'utf8'),{window:root});
- const html=root.GradaComponents.radar(p,data.players,data.metadata,profile);assert.match(html,/Centrocampista · perfil ofensivo/);assert.match(html,/Grandes ocasiones/);assert(!html.includes('Intercepciones'));assert(html.includes(new Intl.NumberFormat('es-ES',{minimumFractionDigits:3,maximumFractionDigits:3}).format(profile.score)));
+ const html=root.GradaComponents.radar(p,data.players,data.metadata,profile);assert.match(html,/Centrocampista · perfil ofensivo/);assert.match(html,/Grandes ocasiones/);assert(!html.includes('Intercepciones'));assert(html.includes(String(Math.round(profile.score*1000))));
 });
 test('all leagues discards stale score profile hints from generated snapshots without changing its sources',()=>{
  const data=fixture();data.players.at(-1).scoreProfile='MED_DEF';data.players.at(-1).scoreProfileLabel='Stale defensive hint';

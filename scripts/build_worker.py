@@ -63,12 +63,7 @@ def validate_flag(body):
 
 def build():
     modules = {}
-    model_digest = hashlib.sha256()
-    for name in sorted(json.loads((ROOT / 'scripts/history-model-files.json').read_text())):
-        model_digest.update((name + '\0').encode())
-        model_digest.update((ROOT / name).read_bytes())
-        model_digest.update(b'\0')
-    model_hash = model_digest.hexdigest()
+    model_hash = subprocess.check_output(['node', 'scripts/history-model-hash.cjs'], cwd=ROOT, text=True)
 
     def include(path):
         path = path.resolve()
@@ -159,6 +154,9 @@ def build():
     # ID aliases preserve bookmarks without serving the archived provider data.
     legacy = subprocess.run(['node', str(ROOT / 'scripts/build_legacy_links.cjs')], cwd=ROOT, capture_output=True, check=True, text=True)
     aliases = json.loads(legacy.stdout)
+    published_links = ROOT / 'dist/downloads/legacy-player-links.json'
+    if not aliases and published_links.is_file():
+        aliases = json.loads(published_links.read_text())
     if not isinstance(aliases, dict) or len(aliases) > 2000 or any(not re.fullmatch(r'[a-z-]+\|combined:\d{1,12}', key) or not isinstance(value, str) or not re.fullmatch(r'combined:\d{1,12}', value) for key, value in aliases.items()):
         raise ValueError('Invalid legacy player links')
     body = json.dumps(aliases, separators=(',', ':')).encode()

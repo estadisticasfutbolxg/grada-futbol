@@ -34,10 +34,11 @@
   async function request(url,options={}){const r=await fetcher(url,{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(120000),...options});if(!r.ok){let text;try{text=(await r.json()).error;}catch(_){}throw Error(text||'Histórico no disponible.');}return r.json();}
   function updateOptions(){
    const fold=v=>String(v).normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('es'),kind=get('history-kind').value||'player',query=fold((get('history-search').value||'').trim()),previous=selection;
-   const matches=[...catalog.values()].filter(e=>e.kind===kind&&(!query||fold(e.name).includes(query))).sort((a,b)=>a.name.localeCompare(b.name,'es'));
+   const display=e=>e.kind==='league'||(e.kind==='ideal'&&e.scope!=='leagues'&&e.key==='ideal:'+e.scope)?leagueName(e.scope):e.name;
+   const matches=[...catalog.values()].filter(e=>e.kind===kind&&(!query||fold(display(e)).includes(query))).sort((a,b)=>a.name.localeCompare(b.name,'es'));
    const rows=matches.slice(0,250);if(selection&&!rows.some(e=>e.key===selection)){const selected=matches.find(e=>e.key===selection);if(selected)rows.unshift(selected);else selection='';}
    if(!rows.length&&catalog.has(previous)){rows.push(catalog.get(previous));selection=previous;}
-   selection=selection||rows[0]?.key||'';get('history-entity').innerHTML=rows.map(e=>'<option value="'+H.esc(e.key)+'"'+(e.key===selection?' selected':'')+'>'+H.esc(e.name)+'</option>').join('');get('history-entity').value=selection;get('history-entity').disabled=!rows.length;
+   selection=selection||rows[0]?.key||'';get('history-entity').innerHTML=rows.map(e=>'<option value="'+H.esc(e.key)+'"'+(e.key===selection?' selected':'')+'>'+H.esc(display(e))+'</option>').join('');get('history-entity').value=selection;get('history-entity').disabled=!rows.length;
    get('history-search-note').textContent=matches.length>250?'Se muestran 250 coincidencias. Escribe parte del nombre para encontrar una concreta.':matches.length?matches.length+' entidades disponibles.':'Sin coincidencias. Se mantiene la entidad seleccionada.';
   }
   function activeKeys(){const ordered=automatic?[selection,...pinned]:[...pinned,selection];return [...new Set(ordered.filter(k=>catalog.has(k)))];}

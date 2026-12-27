@@ -18,7 +18,7 @@ test('zoom window updates coordinates and ticks, culls outside points and keeps 
  const result={excluded:0,points:[{id:'one',name:'One',team:'Club',league:'laliga',score:0.5,x:25,y:75},{id:'two',name:'Two',team:'Club',league:'laliga',score:0,x:0,y:0}]},before=JSON.stringify(result),html=D.scatterHTML(result,'X','Y',{viewport:{x0:20,x1:30,y0:70,y1:80}});assert(html.includes('cx="355" cy="220" r="4.5"'));assert(html.includes('data-x-min="20"'));assert(!html.includes('data-analysis-player="two"'));assert(html.includes('P25'));assert.equal(JSON.stringify(result),before);
 });
 test('single-player quantiles and summaries preserve exact scores and do not infer them from histogram bins',()=>{
- const p={id:'one',league_key:'laliga',minutes:200},model={data:{metadata:{},players:[p]},players:new Map([[p,{score:0.23456789,profileKey:'DEL'}]])};const group=D.histograms(model)[0];for(const k of ['median','p25','p75','p90','min','max','mean'])assert.equal(group[k],0.23456789);assert(D.overviewHTML([group]).includes('0,235'));
+ const p={id:'one',league_key:'laliga',minutes:200},model={data:{metadata:{},players:[p]},players:new Map([[p,{score:0.23456789,profileKey:'DEL'}]])};const group=D.histograms(model)[0];for(const k of ['median','p25','p75','p90','min','max','mean'])assert.equal(group[k],0.23456789);assert(D.overviewHTML([group]).includes('235'));
 });
 test('controller renders graphs and replaces their candidates after data or profile changes',()=>{
  const h=harness(),input=fixture();h.run("datasets.set('laliga',{combined:input});initialLoadsComplete=true;activateLeague('laliga');navigate('distributions',false)",{input});assert(h.node('#analysis-histograms').innerHTML.includes('LaLiga'));assert(h.node('#analysis-scatter').innerHTML.includes('data-analysis-player='));
@@ -48,10 +48,10 @@ test('league ranking uses only each competition’s own minutes and retains vali
  const table=D.summaryHTML([...groups].reverse());
  assert.match(table,/Champions League.*Premier League.*LaLiga.*Serie A/);
  assert.match(table,/aria-sort="descending"/);
- assert.match(table,/<strong>0,200<\/strong>/);
+ assert.match(table,/<strong>200<\/strong>/);
  assert.match(table,/<strong>—<\/strong>/);
- assert.match(D.overviewHTML(groups),/0,557/);
+ assert.match(D.overviewHTML(groups),/557/);
  const plot=D.histogramHTML(groups);
- assert.match(plot,/media ponderada por minutos 0,200/);
+ assert.match(plot,/media ponderada por minutos 200/);
  assert(!/NaN|undefined/.test(plot));
 });

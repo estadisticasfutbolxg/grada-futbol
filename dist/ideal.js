@@ -4,7 +4,7 @@
  const leagues=node?require('./leagues.js'):root.GradaLeagues,competitions=node?require('./competitions.js'):root.GradaCompetitions,formations=node?require('./formations.js'):root.GradaFormations,nations=node?require('./nations.js'):root.GradaNations,branding=node?require('./branding.js'):root.GradaBranding;
  const minimumScoreMinutes=node?require('./sampling.js').minimumScoreMinutes:root.GradaSampling.minimumScoreMinutes;
  const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const fmt=value=>Number.isFinite(value)?new Intl.NumberFormat('es-ES',{minimumFractionDigits:3,maximumFractionDigits:3}).format(value):'—';
+ const fmt=value=>Number.isFinite(value)?String(Math.round(value*1000)):'—';
  const method='league_ideal_xi_canonical_mean_v1';
  const knownPosition=pos=>Object.hasOwn(nations.positions,pos);
  const clubCache=new WeakMap(),alphabet=new Intl.Collator('es',{sensitivity:'base',numeric:true});
@@ -79,7 +79,7 @@
   if(!cache.has(id)){const group=model.groups.find(g=>g.id===team.league_key);cache.set(id,summary({id,name:team.name,club:true,league:team.league_key,available:!!group?.available,players:(group?.players||[]).filter(p=>p.player.team_id===id)}));}
   return cache.get(id);
  }
- function options(model,selected){return [...model.groups].sort((a,b)=>a.id==='leagues'?-1:b.id==='leagues'?1:alphabet.compare(a.name,b.name)).map(group=>'<option value="'+esc(group.id)+'"'+(group.id===selected?' selected':'')+'>'+esc(group.name)+(group.available?group.complete?'':' · XI incompleto':' · sin cargar')+'</option>').join('');}
+ function options(model,selected){return [...model.groups].sort((a,b)=>a.id==='leagues'?-1:b.id==='leagues'?1:alphabet.compare(a.name,b.name)).map(group=>'<option value="'+esc(group.id)+'"'+(group.id===selected?' selected':'')+'>'+esc(branding.competitionName(group.id,group.name))+(group.available?group.complete?'':' · XI incompleto':' · sin cargar')+'</option>').join('');}
  function ranking(model,{selected=null,deltaFor=()=>''}={}){
   const global=model.groups.find(g=>g.id==='leagues'),rows=model.groups.filter(g=>g.id!=='leagues').sort((a,b)=>(b.score??-1)-(a.score??-1)||a.name.localeCompare(b.name,'es'));
   if(global)rows.unshift(global);

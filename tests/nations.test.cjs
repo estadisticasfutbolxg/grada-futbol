@@ -14,7 +14,7 @@ test('complete coherent XI preserves player scores, data and the exact arithmeti
  const expected=rows.reduce((s,r)=>s+r.score,0)/11;assert(Math.abs(country.score-expected)<1e-12);assert.equal(JSON.stringify(model.data),before);
  const weighted=rows.reduce((s,r)=>s+r.score*r.player.minutes,0)/rows.reduce((s,r)=>s+r.player.minutes,0);assert(Math.abs(country.score-weighted)>0.01);assert(Math.abs(country.units.DEL.score-1.9/3)<1e-12);
  const identities=country.slots.map(s=>s.candidate.person);for(let i=0;i<rows.length;i++)rows[i].player.minutes=200+i*1700;const updated=nations.build(model).countries[0];assert.equal(updated.score,country.score);assert.deepEqual(updated.units,country.units);assert.equal(updated.formation,country.formation);assert.deepEqual(updated.slots.map(s=>s.candidate.person),identities);
- for(const row of rows)model.players.get(row.player).score=0;const zero=nations.build(model).countries[0];assert(zero.complete);assert.equal(zero.score,0);assert(nations.ranking(nations.build(model)).includes('0,000'));
+ for(const row of rows)model.players.get(row.player).score=0;const zero=nations.build(model).countries[0];assert(zero.complete);assert.equal(zero.score,0);assert(nations.ranking(nations.build(model)).includes('class="national-score">0<'));
 });
 test('missing roles, missing scores, insufficient minutes and unknown country cannot manufacture a complete XI',()=>{
  for(const change of [f=>f.rows[1].player.sourceRecords.FotMob.tacticalPositions=['CB'],f=>f.model.players.get(f.rows[5].player).score=null,f=>f.rows[10].player.minutes=199,f=>delete f.rows[0].player.sourceRecords.FotMob.nationality]){

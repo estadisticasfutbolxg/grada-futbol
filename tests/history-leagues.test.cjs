@@ -28,5 +28,5 @@ test('adaptive shared axes retain real bounds, handle constants and missing valu
   const s=H.chartScale(values);assert(s.min>=0&&s.max<=1&&s.min<s.max);assert(s.ticks.length>=2);assert(s.ticks.every((v,i)=>v>=s.min&&v<=s.max&&(!i||v>s.ticks[i-1])));for(const v of values.filter(Number.isFinite))assert(v>=s.min&&v<=s.max);
  }
  const scale=H.chartScale([.702,.718]);assert(scale.max-scale.min<.1);assert(scale.min<.702&&scale.max>.718);
- const point=score=>({...snapshot(),entry:{...snapshot().entities[0],score}}),html=H.comparisonChart([{key:'a',points:[point(.702)]},{key:'b',points:[point(.718)]}]);assert(html.includes('data-score-min="'+scale.min+'"'));assert(html.includes('data-score-max="'+scale.max+'"'));assert(html.includes('0,702')&&html.includes('0,718'));assert(!/NaN|Infinity/.test(html));
+ const point=score=>({...snapshot(),entry:{...snapshot().entities[0],score}}),html=H.comparisonChart([{key:'a',points:[point(.702)]},{key:'b',points:[point(.718)]}]);assert(html.includes('data-score-min="'+scale.min+'"'));assert(html.includes('data-score-max="'+scale.max+'"'));assert(html.includes('702')&&html.includes('718'));assert(!/NaN|Infinity/.test(html));
 });
