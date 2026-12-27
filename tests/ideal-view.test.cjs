@@ -43,3 +43,12 @@ test('ideal entrypoint has its own selector and loads after the shared formation
  assert(html.indexOf('<script src="nations.js">')<html.indexOf('<script src="ideal.js">'));assert(html.indexOf('<script src="ideal.js">')<html.indexOf('<script src="app.js">'));
  const app=fs.readFileSync(path.join(__dirname,'../dist/app.js'),'utf8');assert(app.includes("initialQuery.get('vista')==='ideal'"));assert(app.includes("initialQuery.get('once')||'leagues'"));
 });
+test('youth XIs use completed years, exclude missing or disputed identities and leave the full pool intact',()=>{
+ const h=harness(),rows=['1','2','3','4','5','6','7'].map(id=>({sourceRecords:{FotMob:{id}}}));
+ rows[6].identityConflict=true;
+ h.run("birthdays={1:'2008-07-01',2:'2008-07-02',3:'2005-07-01',4:'2003-07-01',5:'2009-02-29',7:'2010-01-01'}");
+ for(const [limit,expected] of [[18,'2'],[21,'1,2'],[23,'1,2,3']]){
+  assert.equal(h.run("youthInputs([{players:rows}],limit,'2026-07-01')[0].players.map(p=>p.sourceRecords.FotMob.id).join(',')",{rows,limit}),expected);
+ }
+ assert.equal(rows.length,7);
+});
