@@ -48,7 +48,9 @@ test('youth XIs use completed years, exclude missing or disputed identities and 
  rows[6].identityConflict=true;
  h.run("birthdays={1:'2008-07-01',2:'2008-07-02',3:'2005-07-01',4:'2003-07-01',5:'2009-02-29',7:'2010-01-01'}");
  for(const [limit,expected] of [[18,'2'],[21,'1,2'],[23,'1,2,3']]){
-  assert.equal(h.run("youthInputs([{players:rows}],limit,'2026-07-01')[0].players.map(p=>p.sourceRecords.FotMob.id).join(',')",{rows,limit}),expected);
+  assert.equal(h.run("birthFilteredInputs([{players:rows}],{limit,day:'2026-07-01'})[0].players.map(p=>p.sourceRecords.FotMob.id).join(',')",{rows,limit}),expected);
  }
+ assert.equal(h.run("birthFilteredInputs([{players:rows}],{band:{min:21,max:23},month:7,day:'2026-07-01'})[0].players.map(p=>p.sourceRecords.FotMob.id).join(',')",{rows}),'3,4');
+ assert.equal(h.run("birthFilteredInputs([{players:rows}],{month:1,day:'2026-07-01'})[0].players.length",{rows}),0);
  assert.equal(rows.length,7);
 });

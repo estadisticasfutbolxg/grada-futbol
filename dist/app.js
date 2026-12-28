@@ -636,26 +636,32 @@ function renderNations(){
   });
   $$('[data-national-player]').forEach(b=>b.onclick=()=>detail(b.dataset.nationalPlayer,false));
 }
-let birthdays={},ageLimit=0;
+let birthdays={},idealAge='',idealMonth=0;
 function birthInfo(player,day=calendarMadridDay.format(new Date())){
   const id=player.sourceRecords?.FotMob?.id;
   const date=id&&!player.identityConflict?birthdays[id]:null;
   if(typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date)||date>day||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)return null;
   const age=Number(day.slice(0,4))-Number(date.slice(0,4))-Number(day.slice(5)<date.slice(5));
-  return {age,label:date.split('-').reverse().join('/')+' · '+age+' años'};
+  return {age,month:Number(date.slice(5,7)),label:date.split('-').reverse().join('/')+' · '+age+' años'};
 }
-function youthInputs(inputs,limit,day){
+function birthFilteredInputs(inputs,{band,limit,month,day}){
   return inputs.map(data=>({...data,players:data.players.filter(player=>{
     const info=birthInfo(player,day);
-    return info!==null&&info.age<limit;
+    if(!info)return false;
+    return (!band||(info.age>=band.min&&info.age<=band.max))&&(!limit||info.age<limit)&&(!month||info.month===month);
   })}));
 }
 function renderIdeal(){
   if(!loaded||!scoreModel){$('#ideal-ranking').innerHTML='<p class="empty">Cargando onces ideales…</p>';$('#ideal-lineup').innerHTML='';return;}
   if(!idealCache.has(scoreModel))idealCache.set(scoreModel,GradaIdeal.build(scoreModel,{datasets:scoreContext().inputs}));
   const day=calendarMadridDay.format(new Date());
-  const model=ageLimit?GradaIdeal.build(scoreModel,{datasets:youthInputs(scoreContext().inputs,ageLimit,day)}):idealCache.get(scoreModel);
-  const delta=(id,value)=>ageLimit?'':lineupDelta('ideal',id,value);
+  const band=GradaDistributions.ageBands.find(item=>item.id===idealAge);
+  const limit=idealAge.startsWith('sub-')?Number(idealAge.slice(4)):0;
+  const filtered=Boolean(band||limit||idealMonth);
+  const model=filtered?GradaIdeal.build(scoreModel,{
+    datasets:birthFilteredInputs(scoreContext().inputs,{band,limit,month:idealMonth,day})
+  }):idealCache.get(scoreModel);
+  const delta=(id,value)=>filtered?'':lineupDelta('ideal',id,value);
   if(!model.groups.some(group=>group.id===selectedIdeal))selectedIdeal='leagues';
   $('#ideal-select').innerHTML=GradaIdeal.options(model,selectedIdeal);$('#ideal-select').value=selectedIdeal;$('#ideal-select').disabled=!model.groups.length;
   const clubs=GradaIdeal.clubs(model,selectedIdeal);if(!clubs.some(t=>t.id===selectedIdealClub))selectedIdealClub='';
@@ -665,8 +671,9 @@ function renderIdeal(){
   $('#ideal-lineup').innerHTML=GradaIdeal.lineup(chosen,model,{scoreDelta:delta(historyId,chosen?.score)});
   const c=model.coverage;
   $('#ideal-coverage').textContent=c.availableLeagues+'/'+c.expectedLeagues+' ligas disponibles · '+c.eligible+' jugadores con score · '+c.complete+' onces de liga completos. '+(c.availableLeagues<c.expectedLeagues?'Cobertura parcial: faltan ligas. ':'')+'Elige liga y, si quieres, un equipo. Evaluamos siete formaciones con defensa, contención y creación. Score del once: media simple, sin ponderar minutos. Cada jugador conserva su score de temporada: liga y todos los torneos cargados. Mínimo '+GradaRadar.minimumScoreMinutes+' min.';
-  if(ageLimit){
-    $('#ideal-coverage').textContent='Sub-'+ageLimit+' · Menores de '+ageLimit+' años a '+day.split('-').reverse().join('/')+'. Solo con nacimiento verificado en FotMob. '+$('#ideal-coverage').textContent;
+  if(filtered){
+    const labels=[band?.label||(limit?'Sub-'+limit:''),GradaDistributions.months[idealMonth-1]].filter(Boolean);
+    $('#ideal-coverage').textContent=labels.join(' · ')+' · Fechas verificadas en FotMob. Edad a '+day.split('-').reverse().join('/')+'. '+$('#ideal-coverage').textContent;
   }
   const selectedDates=new Map();
   for(const slot of chosen?.slots||[]){
@@ -695,10 +702,11 @@ function renderDistributions(){
   for(const [id,value]of [['#analysis-x',analysisX],['#analysis-y',analysisY]]){$(id).innerHTML=axes.map(a=>'<option value="'+esc(a.key)+'">'+esc(a.label)+'</option>').join('');$(id).value=value;$(id).disabled=!axes.length;}
   const groups=GradaDistributions.histograms(scoreModel,analysisProfile),chartOptions={hidden:hiddenDistributionLeagues};
   const day=calendarMadridDay.format(new Date());
-  const ages=GradaDistributions.byAge(scoreModel,analysisProfile,p=>birthInfo(p,day)?.age,hiddenDistributionLeagues);
+  const birth=GradaDistributions.birthGroups(scoreModel,analysisProfile,p=>birthInfo(p,day),hiddenDistributionLeagues);
+  $('#birth-month-analysis').innerHTML=GradaDistributions.monthHTML(birth.birthMonths,birth.missing);
   const panel=$('#age-analysis');
   function drawAges(selected=-1){
-    panel.innerHTML=GradaDistributions.ageHTML(ages,selected);
+    panel.innerHTML=GradaDistributions.ageHTML({groups:birth.ages,missing:birth.missing},selected);
     panel.onclick=event=>{
       const band=event.target.closest('[data-band]'),player=event.target.closest('[data-age-id]');
       if(band){
@@ -1036,7 +1044,8 @@ $('#teamfilter').onkeydown=e=>{if(e.key==='Escape'){$('#teamfilter').open=false;
 for(const [i,id]of ['#compare-team-left','#compare-team-right'].entries())$(id).onchange=()=>{teamCompareChoices[i]=$(id).value;renderTeamComparison();};
 $('#compare-picked').onclick=()=>{if(selectedTeamIds().length===2){teamCompareChoices=selectedTeamIds();renderTeamComparison();$('#team-comparison').scrollIntoView({behavior:'smooth',block:'start'});}};
 $('#team-comparison-body').onclick=e=>{const button=e.target.closest('[data-team-detail]');if(button)detail(button.dataset.teamDetail,true);};
-$('#ideal-age').onchange=()=>{ageLimit=Number($('#ideal-age').value);renderIdeal();};
+$('#ideal-age').onchange=()=>{idealAge=$('#ideal-age').value;renderIdeal();};
+$('#ideal-month').onchange=()=>{idealMonth=Number($('#ideal-month').value);renderIdeal();};
 $('#ideal-select').onchange=()=>{selectedIdeal=$('#ideal-select').value;selectedIdealClub='';renderIdeal();};
 $('#analysis-profile').onchange=()=>{analysisProfile=$('#analysis-profile').value;renderDistributions();};
 $('#analysis-x').onchange=()=>{analysisX=$('#analysis-x').value;renderDistributions();};
@@ -1217,8 +1226,13 @@ async function start(){
     let storage;try{storage=window.localStorage;}catch(_){}
     const cleaned=captureStore.prune(GradaLeagues.list().map(l=>l.id),storage);
     await Promise.all([standingsReady,datesReady,loadLeagues(GradaLeagues.list().map(l=>l.id))]);
-    $('#ideal-age').disabled=!Object.keys(birthdays).length;
-    if($('#ideal-age').disabled)$('#ideal-age').options[0].textContent='Fechas no disponibles';
+    const ageSelect=$('#ideal-age'),monthSelect=$('#ideal-month');
+    const options=GradaDistributions.ageBands.map(band=>'<option value="'+esc(band.id)+'">'+esc(band.label)+'</option>').join('');
+    ageSelect.innerHTML='<option value="">Todas las edades</option><optgroup label="Tramos de edad">'+options+
+      '</optgroup><optgroup label="Categorías juveniles"><option value="sub-18">Sub-18</option><option value="sub-21">Sub-21</option><option value="sub-23">Sub-23</option></optgroup>';
+    monthSelect.innerHTML='<option value="0">Todos los meses</option>'+
+      GradaDistributions.months.map((month,i)=>'<option value="'+(i+1)+'">'+esc(month)+'</option>').join('');
+    ageSelect.disabled=monthSelect.disabled=!Object.keys(birthdays).length;
     const requestedLeague=initialQuery.get('liga');if(datasets.has(requestedLeague)||['all','leagues','europe-top7'].includes(requestedLeague))currentLeague=requestedLeague;
     if(datasets.size)activateLeague(isLeagueGroup()||datasets.has(currentLeague)?currentLeague:GradaLeagues.list().find(l=>datasets.has(l.id)).id);
     const summary=loadingSummary();finishLoadingProgress(datasets.size+'/'+GradaLeagues.list().length+' competiciones disponibles',summary);
