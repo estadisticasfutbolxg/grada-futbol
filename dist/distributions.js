@@ -4,7 +4,6 @@
  const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const profiles={all:'Todos los perfiles',DEL:'Delanteros',DEF:'Defensas centrales y otros',DEF_FB:'Laterales y carrileros',MED_ATT:'Centrocampistas ofensivos',MED_DEF:'Centrocampistas defensivos',MED:'Centrocampistas sin clasificar',POR:'Porteros'};
  const palette=['#24734c','#3268a8','#a26028','#824b98','#167982','#a33d58','#69752c','#4f5caa','#b04c30','#397e6b','#77552f','#916184','#386883','#77713c','#784f69','#4c7480','#9b632f','#5b6277'];
- function competitionName(id){const all=leagues.list(),item=all.find(l=>l.id===id);return item?item.name+(all.some(l=>l.id!==id&&l.name===item.name)?' · '+(branding.country(id)?.name||id):''):id||'';}
  const color=id=>palette[Math.max(0,leagues.list().findIndex(l=>l.id===id))%palette.length];
  const number=value=>Number.isFinite(value)?new Intl.NumberFormat('es-ES',{maximumFractionDigits:3}).format(value):'—';
  function quantile(sorted,p){const index=(sorted.length-1)*p,lower=Math.floor(index);return sorted[lower]+(sorted[Math.ceil(index)]-sorted[lower])*(index-lower);}
@@ -12,7 +11,7 @@
   return model.data.players.flatMap(player=>{const p=model.players.get(player);return Number.isFinite(p?.score)&&p.score>=0&&p.score<=1&&(profile==='all'||p.profileKey===profile)?[{player,profile:p}]:[];});
  }
  function histograms(model,profile='all'){
-  const groups=new Map(),catalog=new Map(leagues.list().map(l=>[l.id,competitionName(l.id)]));
+  const groups=new Map(),catalog=new Map(leagues.list().map(l=>[l.id,branding.competitionName(l.id,l.name)]));
   for(const {player,profile:p}of rows(model,profile)){
    // Combined views preserve one minutes sample for each competition played.
    const samples=player.competitionBreakdown||[{competition:player.league_key||model.data.metadata.league_key,minutes:player.minutes}];
@@ -94,7 +93,7 @@
    const score=summary?.area,known=summary?.validPlayers,total=summary?.totalPlayers,coverage=Number.isInteger(known)&&Number.isInteger(total)?known+'/'+total+' jugadores':'Cobertura no disponible',valid=Number.isFinite(score)&&score>=0&&score<=1,level=valid?Math.min(5,Math.floor(score*5)):null;
    return '<td class="team-line-score '+(valid?'team-line-level-'+level:'team-line-pending')+'" title="'+esc(coverage)+'"><strong>'+scoreNumber(score)+'</strong><small>'+esc(coverage)+'</small></td>';
   }
-  return '<p class="sub">Hasta 20 equipos por score general, con al menos 5 partidos. Cada línea usa los mismos scores de sus jugadores, ponderados por minutos. Pulsa un equipo para ver quiénes cuentan. El filtro de perfil de jugador no cambia estas líneas.</p><div class="tablewrap"><table class="distribution-team-lines"><thead><tr><th scope="col">Score general</th><th scope="col">Equipo</th>'+columns.map(([,label])=>'<th scope="col">'+label+'</th>').join('')+'</tr></thead><tbody>'+rows.map(({team,summary})=>'<tr>'+scoreCell(summary)+'<th scope="row"><button type="button" class="namebtn" data-analysis-team="'+esc(team.id)+'">'+esc(team.name)+'</button><small>'+esc(competitionName(team.league_key||model.data.metadata?.league_key)||team.league||'')+'</small></th>'+columns.map(([key])=>scoreCell(model.units?.get(key)?.teams?.get(String(team.id)))).join('')+'</tr>').join('')+'</tbody></table></div>';
+  return '<p class="sub">Hasta 20 equipos por score general, con al menos 5 partidos. Cada línea usa los mismos scores de sus jugadores, ponderados por minutos. Pulsa un equipo para ver quiénes cuentan. El filtro de perfil de jugador no cambia estas líneas.</p><div class="tablewrap"><table class="distribution-team-lines"><thead><tr><th scope="col">Score general</th><th scope="col">Equipo</th>'+columns.map(([,label])=>'<th scope="col">'+label+'</th>').join('')+'</tr></thead><tbody>'+rows.map(({team,summary})=>'<tr>'+scoreCell(summary)+'<th scope="row"><button type="button" class="namebtn" data-analysis-team="'+esc(team.id)+'">'+esc(team.name)+'</button><small>'+esc(branding.competitionName(team.league_key||model.data.metadata?.league_key,team.league))+'</small></th>'+columns.map(([key])=>scoreCell(model.units?.get(key)?.teams?.get(String(team.id)))).join('')+'</tr>').join('')+'</tbody></table></div>';
  }
  function summaryHTML(groups){
   if(!groups.length)return '<p class="empty">No hay scores disponibles para esta selección.</p>';
@@ -161,27 +160,46 @@
   }
   return {ages,birthMonths,missing};
  }
- function weightedBar(group){
-  const value=group.weightedMean;
-  return '<svg class="age-track" viewBox="0 0 1000 20" preserveAspectRatio="none" aria-hidden="true"><rect y="9" width="1000" height="2" fill="#dbe6df"/>'+
-   (Number.isFinite(value)?'<rect width="'+value*1000+'" y="5" height="10" rx="4" fill="#087151"/>':'')+'</svg>';
+ function weightedScale(groups){
+  const values=groups.map(group=>group.weightedMean).filter(Number.isFinite).map(value=>value*1000);
+  if(!values.length)return {min:0,max:1000,ticks:[0,250,500,750,1000]};
+  const low=Math.min(...values),high=Math.max(...values);
+  const span=high-low;
+  const step=[5,10,20,25,50,100,125,200,250].find(value=>value>=span/5)||250;
+  const min=Math.max(0,Math.floor((low-step/2)/step)*step);
+  const max=Math.min(1000,Math.ceil((high+step/2)/step)*step);
+  const ticks=[min];
+  for(let tick=min+step;tick<max;tick+=step)ticks.push(tick);
+  if(ticks.at(-1)!==max)ticks.push(max);
+  return {min,max,ticks};
+ }
+ function weightedAxis({min,max,ticks}){
+  return '<span class="score-zoom-axis" aria-label="Eje ajustado de '+min+' a '+max+' puntos">'+ticks.map(tick=>'<span>'+tick+'</span>').join('')+'</span>';
+ }
+ function weightedDot(group,{min,max,ticks}){
+  const grid=ticks.map(tick=>'<path d="M'+(1000*(tick-min)/(max-min))+' 1v18" stroke="#dbe6df" stroke-width="1" vector-effect="non-scaling-stroke"/>').join('');
+  const x=Number.isFinite(group.weightedMean)?1000*(group.weightedMean*1000-min)/(max-min):null;
+  return '<svg class="age-track" viewBox="-12 0 1024 20" preserveAspectRatio="none" aria-hidden="true"><rect y="9" width="1000" height="2" fill="#dbe6df"/>'+grid+
+   (x===null?'':'<path d="M'+x+' 7v6" stroke-linecap="round" stroke-width="7" stroke="#087151" vector-effect="non-scaling-stroke"/>')+'</svg>';
  }
  function sampleLabel(group){
   return group.weightedCount+' de '+group.players.length+' jugadores con minutos válidos · '+number(group.minutes)+' minutos';
  }
  function monthHTML(groups,missing){
-  const rows=groups.map(group=>'<tr><th scope="row">'+esc(group.label)+'</th><td>'+weightedBar(group)+'</td><td><strong>'+scoreNumber(group.weightedMean)+'</strong></td><td>'+group.players.length+'</td><td>'+number(group.minutes)+'</td></tr>').join('');
-  return '<div class="tablewrap"><table class="birth-month-chart"><thead><tr><th>Mes</th><th>Score · 0–1000</th><th>Media pond.</th><th>Jugadores</th><th>Minutos</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
+  const scale=weightedScale(groups);
+  const rows=groups.map(group=>'<tr><th scope="row">'+esc(group.label)+'</th><td>'+weightedDot(group,scale)+'</td><td><strong>'+scoreNumber(group.weightedMean)+'</strong></td><td>'+group.players.length+'</td><td>'+number(group.minutes)+'</td></tr>').join('');
+  return '<div class="tablewrap"><table class="birth-month-chart"><thead><tr><th>Mes</th><th>'+weightedAxis(scale)+'</th><th>Media pond.</th><th>Jugadores</th><th>Minutos</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
    (missing?'<p class="sub">'+missing+' jugadores con score y sin fecha verificada.</p>':'');
  }
  function ageHTML({groups,missing},selected=-1){
   const all=groups.flatMap(group=>group.players),points=groups[selected]?.players||all;
   if(!all.length)return '<p class="empty">Sin jugadores con edad y score para esta selección.</p>';
-  const ranges=groups.map((group,i)=>'<button type="button" class="age-band" data-band="'+i+'" aria-pressed="'+(selected===i)+'" title="'+esc(sampleLabel(group))+'"'+(group.players.length?'':' disabled')+'><span>'+group.label+'</span>'+weightedBar(group)+'<strong>'+scoreNumber(group.weightedMean)+'</strong><span>'+group.players.length+'</span></button>').join('');
+  const scale=weightedScale(groups);
+  const ranges=groups.map((group,i)=>'<button type="button" class="age-band" data-band="'+i+'" aria-pressed="'+(selected===i)+'" title="'+esc(sampleLabel(group))+'"'+(group.players.length?'':' disabled')+'><span>'+group.label+'</span>'+weightedDot(group,scale)+'<strong>'+scoreNumber(group.weightedMean)+'</strong><span>'+group.players.length+'</span></button>').join('');
   const leaders=[...points].sort((a,b)=>b.score-a.score).slice(0,5).map(p=>'<button type="button" class="age-leader" data-age-id="'+esc(p.id)+'"><strong>'+scoreNumber(p.score)+'</strong> '+esc(p.name)+' · '+p.age+' años</button>').join('');
-  return '<div class="age-band age-head"><span>Edad</span><span>0–1000 puntos</span><span>Media pond.</span><span>Jug.</span></div>'+ranges+
+  return '<div class="age-band age-head"><span>Edad</span>'+weightedAxis(scale)+'<span>Media pond.</span><span>Jug.</span></div>'+ranges+
    '<p class="sub">'+number(all.length)+' jugadores con edad y score · '+missing+' sin edad verificada. Pulsa un tramo para ver sus cinco mejores scores.</p>'+
    (selected>=0?'<h3>Mejores scores · '+esc(groups[selected].label)+'</h3><div class="age-leaders">'+leaders+'</div>':'');
  }
- const api={ageBands,months,birthGroups,ageHTML,monthHTML,profiles,rows,histograms,axes,relationship,legendHTML,histogramHTML,heatmapHTML,teamLinesHTML,summaryHTML,overviewHTML,relationshipHTML,relationshipPlayersHTML};if(node)module.exports=api;else root.GradaDistributions=api;
+ const api={ageBands,months,birthGroups,ageHTML,monthHTML,profiles,rows,weightedScale,histograms,axes,relationship,legendHTML,histogramHTML,heatmapHTML,teamLinesHTML,summaryHTML,overviewHTML,relationshipHTML,relationshipPlayersHTML};if(node)module.exports=api;else root.GradaDistributions=api;
 })(typeof window==='object'?window:globalThis);

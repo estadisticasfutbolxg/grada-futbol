@@ -23,8 +23,10 @@
   const initials=name=>String(name||'?').trim().split(/\s+/).map(word=>[...word][0]||'').slice(0,2).join('').toLocaleUpperCase('es');
   function country(league){return Object.hasOwn(countries,league)?{...countries[league]}:null;}
   function competitionName(id,name){
-    const item=country(id);
-    return item?name+' · '+item.name:name;
+    const competition=leagues.list().find(league=>league.id===id);
+    const label=name||competition?.name||'';
+    const region=country(id)?.name||(competition?.kind==='tournament'?'Torneo UEFA':'');
+    return label&&region&&!label.endsWith(' · '+region)?label+' · '+region:label;
   }
   function flag(league){
     const item=country(league);
@@ -42,7 +44,7 @@
   }
   function leagueLabel(league,label){
     const item=country(league);
-    return '<span class="league-identity"'+(item?' title="País de la competición: '+item.name+'"':'')+'>'+flag(league)+'<span>'+esc(label)+'</span>'+(item?'<span class="visually-hidden"> · País de la competición: '+item.name+'</span>':'')+'</span>';
+    return '<span class="league-identity"'+(item?' title="País de la competición: '+item.name+'"':'')+'>'+flag(league)+'<span>'+esc(competitionName(league,label))+'</span></span>';
   }
   function crestPath(team){
     // Only the provider ID on an actual team record; never a name or player ID.

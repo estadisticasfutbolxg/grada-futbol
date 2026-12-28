@@ -36,3 +36,14 @@ test('league choices distinguish homonyms without modifying competition IDs',()=
  assert.equal(branding.competitionName('austria','Bundesliga'),'Bundesliga · Austria');
  assert.equal(branding.competitionName('all','Todas'),'Todas');
 });
+
+test('every configured competition has a country or an international label',()=>{
+ const leagues=require('../dist/leagues.js');
+ for(const league of leagues.list()){
+  const label=branding.competitionName(league.id);
+  const region=league.kind==='tournament'?'Torneo UEFA':branding.country(league.id)?.name;
+  assert(region,league.id);
+  assert.equal(label,league.name+' · '+region);
+  assert.equal(branding.competitionName(league.id,label),label);
+ }
+});
