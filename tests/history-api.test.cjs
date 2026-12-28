@@ -49,7 +49,12 @@ test('multi-entity series reads every snapshot once, keeps missing values and sh
  s=snapshot({createdAt:new Date(now()+60000).toISOString(),score:.6});s.entities.push({...s.entities[0],key:'player:200',name:'Second isolated player',score:null});await api.handle(request('',s),e,{now});
  let reads=0;const get=e.BUCKET.get;e.BUCKET.get=async key=>{if(key.startsWith(api.prefix))reads++;return get(key);};
  const r=await api.handle(request('/series?keys=player:100,player:200'),e,{now}),result=await r.json();assert.equal(r.status,200);assert.equal(reads,2);assert.equal(result.points.length,2);assert.equal(result.points[0].entries['player:100'].score,.6);assert.equal(result.points[0].entries['player:200'].score,null);assert.equal(result.points[1].entries['player:200'].score,0);
- for(const query of ['key=player:100,player:200','keys=player:100,player:100','keys=player:100&key=player:200','keys=','keys=player:100,../owner/config','keys='+Array.from({length:7},(_,i)=>'player:'+i).join(',')])assert.equal((await api.handle(request('/series?'+query),e,{now})).status,400);
+ const ten=Array.from({length:10},(_,i)=>'player:'+(100+i));
+ const tenSeries=await api.handle(request('/series?keys='+ten.join(',')),e,{now});
+ assert.equal(tenSeries.status,200);
+ assert.equal(Object.keys((await tenSeries.json()).points[0].entries).length,10);
+ assert.equal(reads,4);
+ for(const query of ['key=player:100,player:200','keys=player:100,player:100','keys=player:100&key=player:200','keys=','keys=player:100,../owner/config','keys='+Array.from({length:11},(_,i)=>'player:'+i).join(',')])assert.equal((await api.handle(request('/series?'+query),e,{now})).status,400);
 });
 
 

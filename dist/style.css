@@ -569,7 +569,6 @@ footer{margin-top:36px;border-color:#d5e1d8;color:var(--muted);font-size:12px}
 /* The current score sits apart from the timeline of saved captures. */
 .history-live-band rect{fill:#dfefe5}
 .history-chart .history-live-band text{fill:#15593c;font-size:12px;font-weight:750}
-.history-live-link{fill:none;stroke-width:2;stroke-dasharray:3 4}
 .history-live-dot{stroke:#fff;stroke-width:1.75;cursor:pointer}
 .history-chart .history-end-value{font-variant-numeric:tabular-nums;font-weight:650}
 .history-chip-copy>small{font-variant-numeric:tabular-nums;color:#506659}

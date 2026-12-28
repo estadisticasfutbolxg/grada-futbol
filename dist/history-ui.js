@@ -1,5 +1,6 @@
 (function(root){
  'use strict';
+ const {maxSeries}=typeof module==='object'&&module.exports?require('./history.js'):root.GradaHistory;
  function topEntries(entries,kind,metric='score'){
   let rows=[...entries].filter(e=>e.kind===kind);
   if(kind==='team'){
@@ -7,7 +8,7 @@
    const seen=new Set();rows=rows.filter(e=>{const key=e.key.split('@')[0];if(seen.has(key))return false;seen.add(key);return true;});
   }
   const value=e=>metric==='score'?e.score:e.units?.[metric];
-  return rows.filter(e=>Number.isFinite(value(e))).sort((a,b)=>value(b)-value(a)||a.name.localeCompare(b.name,'es')||a.key.localeCompare(b.key)).slice(0,5);
+  return rows.filter(e=>Number.isFinite(value(e))).sort((a,b)=>value(b)-value(a)||a.name.localeCompare(b.name,'es')||a.key.localeCompare(b.key)).slice(0,maxSeries);
  }
  function create({document,fetcher,history:H,buildSnapshot,onChange=()=>{},leagueName=id=>id,currentPlayers=null,synchronize=null,currentRecord=()=>null,isVisible=()=>false,canSaveCurrent=()=>true,canInitialize=()=>true}){
   const get=id=>document.getElementById(id),pinned=new Set(),colors=new Map(),initialPending=new Set();let initializing=null,saving=null,referenceOnly=false,automatic=true,focusedKey=null,focusedAt=null;let loadedKeys=[];let latest=null,changes={},catalog=new Map(),pending=[],points=[],cursor=null,selection='',generation=0,working=false,loading=null;
@@ -51,9 +52,9 @@
     const value=measure(live?current:saved),old=measure(saved),different=live&&H.fmt(value)!==H.fmt(old);
     const d=unit==='score'?changes[key]:changes[key]?.units?.[unit];
     const note=different?'<small>Guardado '+H.fmt(old)+'</small>':referenceOnly?'':H.deltaHTML(d);
-    return '<span class="history-comparison-chip'+(focusedKey===key?' is-focused':'')+'"><button type="button" class="linkbtn" data-history-focus="'+H.esc(key)+'" aria-pressed="'+(focusedKey===key)+'"><svg width="30" height="12" aria-hidden="true"><line x1="1" y1="6" x2="29" y2="6" stroke="'+color+'" stroke-width="3" stroke-dasharray="'+H.seriesPattern(color)+'"/></svg><span class="history-chip-copy"><b>'+H.esc(e.name)+'</b><span>'+(live?'Actual ':'Guardado ')+H.fmt(value)+(focusedKey===key?' · destacada':'')+'</span>'+note+'</span></button><button type="button" class="history-remove" data-history-remove="'+H.esc(key)+'" aria-label="Quitar '+H.esc(e.name)+'"'+(keys.length<2?' disabled':'')+'>×</button></span>';
+    return '<span class="history-comparison-chip'+(focusedKey===key?' is-focused':'')+'"><button type="button" class="linkbtn" data-history-focus="'+H.esc(key)+'" aria-pressed="'+(focusedKey===key)+'"><svg width="30" height="12" aria-hidden="true"><line x1="1" y1="6" x2="29" y2="6" stroke="'+color+'" stroke-width="3"/></svg><span class="history-chip-copy"><b>'+H.esc(e.name)+'</b><span>'+(live?'Actual ':'Guardado ')+H.fmt(value)+(focusedKey===key?' · destacada':'')+'</span>'+note+'</span></button><button type="button" class="history-remove" data-history-remove="'+H.esc(key)+'" aria-label="Quitar '+H.esc(e.name)+'"'+(keys.length<2?' disabled':'')+'>×</button></span>';
    }).join('');
-   get('history-pin').disabled=!selection||pinned.has(selection)||pinned.size>=5;get('history-clear').hidden=keys.length<2;get('history-unfocus').hidden=!focusedKey;
+   get('history-pin').disabled=!selection||pinned.has(selection)||pinned.size>=maxSeries-1;get('history-clear').hidden=keys.length<2;get('history-unfocus').hidden=!focusedKey;
   }
   function pointFor(p,key){return {...p,entry:p.entries?p.entries[key]??null:loadedKeys[0]===key?p.entry:null};}
   async function load(){
@@ -114,7 +115,7 @@
    if(!actual){get('history-current').innerHTML='<p class="note">Esta entidad no está disponible en los datos cargados de esta sesión. El histórico se conserva.</p>';get('history-save-current').hidden=true;return;}
    const measure=e=>({...e,score:value(e),...(e.kind==='league'&&unit&&unit!=='score'?{coverage:e.unitCoverage[unit]||''}:{})}),a=measure(actual),b=saved?measure(saved):null,change=H.change(live,referenceOnly?null:latest,a,b);
    const same=Number.isFinite(change.value)&&Math.abs(change.value)<1e-10;
-   const explanation=referenceOnly?'Todavía no hay capturas propias. La referencia publicada se conserva aparte y se registrarán tus datos cuando termine la carga completa.':points.length===1?(same?'El score coincide con la única captura propia. Todavía no existe una evolución entre fechas.':'Solo hay una captura propia. La diferencia compara tu sesión actual con ese registro; no representa un cambio entre dos fechas históricas.'):same?'El score coincide con el último registro guardado.':'El estado cargado y el guardado son distintos o no son comparables. Los círculos muestran las capturas guardadas. Puedes guardar el valor actual sin perderlas.';
+   const explanation=referenceOnly?'Todavía no hay capturas propias. La referencia publicada se conserva aparte y se registrarán tus datos cuando termine la carga completa.':points.length===1?(same?'El score coincide con la única captura propia. Todavía no existe una evolución entre fechas.':'Solo hay una captura propia. La diferencia compara tu sesión actual con ese registro; no representa un cambio entre dos fechas históricas.'):same?'El score coincide con el último registro guardado.':'El estado cargado y el guardado son distintos o no son comparables. Los círculos muestran capturas guardadas y el rombo marca el valor actual. Puedes guardar el valor actual sin perderlas.';
    get('history-current').innerHTML='<div><span>Score actual · GRADA</span><strong>'+H.fmt(a.score)+'</strong></div><div><span>Último guardado'+(latest&&!referenceOnly?' · '+H.esc(H.date(latest.createdAt)):'')+'</span><strong>'+H.fmt(b?.score)+'</strong></div><div><span>Diferencia con el guardado</span>'+H.deltaHTML(change)+'</div><p class="note">'+H.esc(explanation)+'</p>';
    get('history-save-current').hidden=false;get('history-save-current').disabled=working||!canSaveCurrent();
   }
@@ -140,7 +141,7 @@
    get('history-more').hidden=!cursor;
    const leagueNote=catalog.get(selection)?.kind==='league'?' Liga: media de los equipos con dato, cada club pesa igual. La cobertura figura en Ver datos. No ajusta la dificultad entre ligas.':'';
    if(plot.length<2)get('history-series-note').textContent=plot.length?'Solo hay una captura propia: todavía no existe una variación histórica entre fechas.':'Todavía no hay capturas propias. La referencia publicada se conserva aparte y no cuenta como evolución.';
-   else get('history-series-note').textContent='Eje vertical ajustado a las curvas visibles; puede ampliar diferencias pequeñas. Los huecos y los cambios de modelo, perfil o cobertura cortan la línea. Un cambio también puede deberse a nuevos jugadores en la referencia o a otra alineación.';
+   else get('history-series-note').textContent='Eje vertical ajustado a las curvas visibles; puede ampliar diferencias pequeñas. Las líneas unen capturas comparables. Los huecos indican datos ausentes o cambios de modelo, perfil o cobertura. El rombo marca el valor actual. Un cambio también puede deberse a nuevos jugadores en la referencia o a otra alineación.';
    get('history-series-note').textContent+=leagueNote;
   }
   async function series(append=false){
@@ -177,7 +178,7 @@
    })();
    try{await reloading;}finally{reloading=null;}
   }
-  get('history-pin').onclick=()=>{automatic=false;if(selection&&pinned.size<5)pinned.add(selection);renderSelection();message('Entidad fijada. Elige otra para comparar. Máximo seis curvas.');};
+  get('history-pin').onclick=()=>{automatic=false;if(selection&&pinned.size<maxSeries-1)pinned.add(selection);renderSelection();message('Entidad fijada. Elige otra para comparar. Máximo '+maxSeries+' curvas.');};
   get('history-clear').onclick=()=>{automatic=false;focusedKey=null;focusedAt=null;pinned.clear();metricOptions();return series();};
   get('history-defaults').onclick=()=>{defaults();updateOptions();metricOptions();return series();};
   get('history-selection').onclick=event=>{const button=event.target?.closest?.('button'),remove=button?.dataset.historyRemove,focus=button?.dataset.historyFocus;if(remove){automatic=false;const keys=activeKeys();if(keys.length<2)return;pinned.delete(remove);if(selection===remove)selection=[...pinned][0]||keys.find(key=>key!==remove);get('history-search').value='';updateOptions();metricOptions();return series();}if(focus)return focusSeries(focus);};

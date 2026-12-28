@@ -57,7 +57,7 @@ async function handle(request,env,{now=Date.now,baseline=null}={}){
   if(cursor&&(cursor.length>2048||[...cursor].some(c=>c.charCodeAt(0)<32))||params.some(([k])=>!['cursor',...(url.pathname.endsWith('/series')?['key','keys']:[])].includes(k))||params.some(([k])=>url.searchParams.getAll(k).length!==1))return json({error:'Consulta no permitida.'},400);
   if(url.pathname==='/api/history/latest'&&url.search)return json({error:'Consulta no permitida.'},400);
   const multiple=url.searchParams.has('keys'),keys=(multiple?url.searchParams.get('keys')||'':url.searchParams.get('key')||'').split(',');
-  if(url.pathname.endsWith('/series')&&(multiple&&url.searchParams.has('key')||!multiple&&keys.length!==1||keys.length>6||new Set(keys).size!==keys.length||keys.some(k=>!/^[A-Za-z0-9:@._-]{1,180}$/.test(k))))return json({error:'Selecciona entre una y seis entidades distintas.'},400);
+  if(url.pathname.endsWith('/series')&&(multiple&&url.searchParams.has('key')||!multiple&&keys.length!==1||keys.length>H.maxSeries||new Set(keys).size!==keys.length||keys.some(k=>!/^[A-Za-z0-9:@._-]{1,180}$/.test(k))))return json({error:'Selecciona entre una y '+H.maxSeries+' entidades distintas.'},400);
   // The baseline is built from real published captures. Seeding it is bounded,
   // owner-authorized and conditional; a deployment never overwrites history.
   if(baseline&&!await env.BUCKET.get(prefix+baselineId+'.json.gz')){const initial=H.validate(await baseline());await write(env.BUCKET,baselineId,initial,now);}
@@ -69,7 +69,7 @@ async function handle(request,env,{now=Date.now,baseline=null}={}){
   }
   if(url.pathname==='/api/history')return json(await list(env.BUCKET,cursor));
   const page=await list(env.BUCKET,cursor),points=[],wanted=new Set(keys);
-  // Read each snapshot once even when comparing six entities.
+  // Read each snapshot once even when comparing multiple entities.
   for(const item of page.items){const s=H.withLeagues(await read(env.BUCKET,item.id),leagues.list());if(!s)continue;
    const entries=Object.fromEntries(keys.map(k=>[k,null]));for(const e of s.entities)if(wanted.has(e.key))entries[e.key]=e;
    points.push({createdAt:s.createdAt,modelHash:s.modelHash,season:s.season,leagues:s.leagues,sources:s.sources,...(multiple?{entries}:{entry:entries[keys[0]]})});
