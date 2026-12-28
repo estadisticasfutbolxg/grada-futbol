@@ -37,14 +37,14 @@ test('manual capture waits for a source update to finish',async()=>{
 });
 
 
-test('pins six curves, keeps unique stable colors, removes and focuses without losing other entities',async()=>{
- const c=client({extraEntities:6});await c.controller.load();await c.controller.open();c.get('history-entity').value='player:100';await c.get('history-entity').onchange();await c.get('history-clear').onclick();
- for(let i=0;i<5;i++){c.get('history-pin').onclick();c.get('history-entity').value='player:'+(101+i);await c.get('history-entity').onchange();}
- let chart=c.get('history-chart').innerHTML;assert.equal((chart.match(/<circle /g)||[]).length,6);assert.equal(c.get('history-pin').disabled,true);
- const color=key=>new RegExp('data-history-series="'+key+'" fill="(#[a-f0-9]+)"').exec(c.get('history-chart').innerHTML)?.[1];const first=color('player:100');assert(first);assert.equal(new Set(Array.from({length:6},(_,i)=>color('player:'+(100+i)))).size,6);
- assert(c.get('history-comparison-table').innerHTML.includes('Isolated comparison 5'));
- await c.get('history-selection').onclick({target:{closest:()=>({dataset:{historyRemove:'player:102'}})}});assert.equal((c.get('history-chart').innerHTML.match(/<circle /g)||[]).length,5);assert.equal(color('player:100'),first);
- c.get('history-selection').onclick({target:{closest:()=>({dataset:{historyFocus:'player:100'}})}});assert.equal(c.get('history-entity').value,'player:100');assert.equal((c.get('history-chart').innerHTML.match(/<circle /g)||[]).length,5);assert(c.get('history-chart').innerHTML.includes('player:105'));
+test('pins ten curves, keeps unique stable colors, removes and focuses without losing other entities',async()=>{
+ const c=client({extraEntities:11});await c.controller.load();await c.controller.open();c.get('history-entity').value='player:100';await c.get('history-entity').onchange();await c.get('history-clear').onclick();
+ for(let i=0;i<9;i++){c.get('history-pin').onclick();c.get('history-entity').value='player:'+(101+i);await c.get('history-entity').onchange();}
+ let chart=c.get('history-chart').innerHTML;assert.equal((chart.match(/<circle /g)||[]).length,10);assert.equal(c.get('history-pin').disabled,true);
+ const color=key=>new RegExp('data-history-series="'+key+'" fill="(#[a-f0-9]+)"').exec(c.get('history-chart').innerHTML)?.[1];const first=color('player:100');assert(first);assert.equal(new Set(Array.from({length:10},(_,i)=>color('player:'+(100+i)))).size,10);
+ assert(c.get('history-comparison-table').innerHTML.includes('Isolated comparison 9'));
+ await c.get('history-selection').onclick({target:{closest:()=>({dataset:{historyRemove:'player:102'}})}});assert.equal((c.get('history-chart').innerHTML.match(/<circle /g)||[]).length,9);assert.equal(color('player:100'),first);
+ c.get('history-selection').onclick({target:{closest:()=>({dataset:{historyFocus:'player:100'}})}});assert.equal(c.get('history-entity').value,'player:100');assert.equal((c.get('history-chart').innerHTML.match(/<circle /g)||[]).length,9);assert(c.get('history-chart').innerHTML.includes('player:109'));
  await c.get('history-clear').onclick();assert.equal((c.get('history-chart').innerHTML.match(/<circle /g)||[]).length,1);
  c.get('history-kind').value='nation';await c.get('history-kind').onchange();assert(c.get('history-selection').innerHTML.includes('Isolated Spain'));assert(!c.get('history-selection').innerHTML.includes('player:100'));
 });
@@ -78,33 +78,45 @@ test('leagues can be selected and compared and are not copied back into persiste
  c.get('history-metric').value='DEF';await c.get('history-metric').onchange();assert(c.get('history-chart').innerHTML.includes('600'));assert(await c.controller.save(true));assert.equal(c.controller.pending.length,0);assert(c.get('history-series-note').textContent.includes('Eje vertical ajustado'));
 });
 
-test('starts with the five best latest scores, allows adding a sixth and removing, preserves manual choices and restores defaults',async()=>{
- const c=client({extraEntities:7,entityScores:{'player:100':.5,'player:101':.1,'player:102':.9,'player:103':0,'player:104':.8,'player:105':.6,'player:106':null,'player:107':.7}});
- await c.controller.save(true);await c.controller.open();const count=()=>((c.get('history-chart').innerHTML.match(/<circle /g))||[]).length;
- assert.equal(count(),5);assert.equal(c.get('history-entity').value,'player:102');for(const id of [102,104,107,105,100])assert(c.get('history-selection').innerHTML.includes('player:'+id));assert(!c.get('history-selection').innerHTML.includes('player:106'));
- await c.get('history-selection').onclick({target:{closest:()=>({dataset:{historyRemove:'player:105'}})}});assert.equal(count(),4);await c.controller.open();assert.equal(count(),4);await c.get('history-reload').onclick();assert.equal(count(),4,'manual removals survive a reload');
- await c.get('history-defaults').onclick();assert.equal(count(),5);c.get('history-pin').onclick();c.get('history-entity').value='player:103';await c.get('history-entity').onchange();assert.equal(count(),6,'a true zero can be added manually');
- await c.get('history-clear').onclick();assert.equal(count(),1);await c.controller.open();assert.equal(count(),1);await c.get('history-defaults').onclick();assert.equal(count(),5);
+test('starts with the ten best scores, preserves manual choices and restores defaults',async()=>{
+ const entityScores=Object.fromEntries(Array.from({length:12},(_,i)=>['player:'+(100+i),(12-i)/20]));
+ entityScores['player:110']=0;
+ entityScores['player:111']=null;
+ const c=client({extraEntities:11,entityScores});
+ await c.controller.save(true);await c.controller.open();
+ const count=()=>((c.get('history-chart').innerHTML.match(/<circle /g))||[]).length;
+ assert.equal(count(),10);
+ for(let i=100;i<=109;i++)assert(c.get('history-selection').innerHTML.includes('player:'+i));
+ assert(!c.get('history-selection').innerHTML.includes('player:110'));
+ assert(!c.get('history-selection').innerHTML.includes('player:111'));
+ await c.get('history-selection').onclick({target:{closest:()=>({dataset:{historyRemove:'player:105'}})}});
+ assert.equal(count(),9);
+ await c.controller.open();assert.equal(count(),9);
+ await c.get('history-reload').onclick();assert.equal(count(),9,'manual removals survive a reload');
+ c.get('history-pin').onclick();c.get('history-entity').value='player:110';await c.get('history-entity').onchange();
+ assert.equal(count(),10,'a true zero can be added manually');
+ await c.get('history-clear').onclick();assert.equal(count(),1);
+ await c.get('history-defaults').onclick();assert.equal(count(),10);
 });
 test('default ranking uses the chosen measure, finite values and deterministic ties, with one canonical scope per club',()=>{
  const row=(id,score,units={},scope='all')=>({key:'team:'+id+'@'+scope,kind:'team',name:'Club '+id,scope,score,units});
  const rows=[row(1,.4,{DEF:.3}),row(1,.99,{DEF:1},'laliga'),row(2,.8,{DEF:0}),row(3,0,{DEF:.9}),row(4,null,{DEF:.8}),row(5,.6,{DEF:null}),row(6,.6,{DEF:.2}),row(7,.5,{DEF:.1})];
- assert.deepEqual(ui.topEntries(rows,'team').map(e=>e.key),['team:2@all','team:5@all','team:6@all','team:7@all','team:1@all']);
- assert.deepEqual(ui.topEntries(rows,'team','DEF').map(e=>e.key),['team:3@all','team:4@all','team:1@all','team:6@all','team:7@all']);assert.equal(ui.topEntries(rows,'league').length,0);
+ assert.deepEqual(ui.topEntries(rows,'team').map(e=>e.key),['team:2@all','team:5@all','team:6@all','team:7@all','team:1@all','team:3@all']);
+ assert.deepEqual(ui.topEntries(rows,'team','DEF').map(e=>e.key),['team:3@all','team:4@all','team:1@all','team:6@all','team:7@all','team:2@all']);assert.equal(ui.topEntries(rows,'league').length,0);
 });
 
 test('mobile controller highlights a tapped curve or dated point and resets without losing comparison or values',async()=>{
- const c=client({extraEntities:6});c.get('history-chart').clientWidth=320;await c.controller.save(true);await c.controller.open();assert(c.get('history-chart').innerHTML.includes('viewBox="0 0 320 420"'));const count=()=>((c.get('history-chart').innerHTML.match(/<circle /g))||[]).length;assert.equal(count(),5);
+ const c=client({extraEntities:6});c.get('history-chart').clientWidth=320;await c.controller.save(true);await c.controller.open();assert(c.get('history-chart').innerHTML.includes('viewBox="0 0 320 420"'));const count=()=>((c.get('history-chart').innerHTML.match(/<circle /g))||[]).length;assert.equal(count(),7);
  const key=c.get('history-entity').value,match=/data-history-at="([^"]+)"/.exec(c.get('history-chart').innerHTML);assert(match);const at=match[1];
- c.get('history-chart').onclick({target:{closest:()=>({dataset:{historySeries:key,historyAt:at}})}});assert.equal(count(),5);assert(c.get('history-chart').innerHTML.includes('history-series-active'));assert(c.get('history-point-info').innerHTML.includes(H.date(at)));assert.equal(c.get('history-point-info').hidden,false);assert.equal(c.get('history-unfocus').hidden,false);assert(c.get('history-selection').innerHTML.includes('aria-pressed="true"'));
- c.get('history-unfocus').onclick();assert(!c.get('history-chart').innerHTML.includes('history-series-muted'));assert.equal(c.get('history-point-info').hidden,true);assert.equal(count(),5);
+ c.get('history-chart').onclick({target:{closest:()=>({dataset:{historySeries:key,historyAt:at}})}});assert.equal(count(),7);assert(c.get('history-chart').innerHTML.includes('history-series-active'));assert(c.get('history-point-info').innerHTML.includes(H.date(at)));assert.equal(c.get('history-point-info').hidden,false);assert.equal(c.get('history-unfocus').hidden,false);assert(c.get('history-selection').innerHTML.includes('aria-pressed="true"'));
+ c.get('history-unfocus').onclick();assert(!c.get('history-chart').innerHTML.includes('history-series-muted'));assert.equal(c.get('history-point-info').hidden,true);assert.equal(count(),7);
  c.get('history-selection').onclick({target:{closest:()=>({dataset:{historyFocus:key}})}});assert(c.get('history-chart').innerHTML.includes('history-series-active'));c.get('history-selection').onclick({target:{closest:()=>({dataset:{historyFocus:key}})}});assert(!c.get('history-chart').innerHTML.includes('history-series-muted'));
  assert(c.get('history-comparison-table').innerHTML.includes('data-label="Entidad"'));assert(c.get('history-table').innerHTML.includes('data-label="Datos y composición"'));assert(c.get('history-table').innerHTML.includes('data-label="Minutos"'));
  let prevented=false;c.get('history-chart').onkeydown({key:'Enter',preventDefault:()=>{prevented=true;},target:{closest:()=>({dataset:{historySeries:key,historyAt:at}})}});assert(prevented);assert.equal(c.get('history-point-info').hidden,false);
 });
 
-test('live top five and phone labels follow current scores even across the 0.9 boundary, preserving saved points',async()=>{
- const rows=Array.from({length:6},(_,i)=>({...snapshot().entities[0],key:'player:'+(100+i),name:'Player '+i,score:[.904,.89,.88,.87,.86,.85][i]}));
+test('live top ten and phone labels follow current scores even across the 0.9 boundary, preserving saved points',async()=>{
+ const rows=Array.from({length:11},(_,i)=>({...snapshot().entities[0],key:'player:'+(100+i),name:'Player '+i,score:[.904,.89,.88,.87,.86,.85,.85,.85,.85,.85,.85][i]}));
  const saved={...snapshot(),entities:rows},live=rows.map(e=>({...e}));
  live[0].score=.842;live[5].score=.927;
  const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,{clientWidth:320,value:''});return nodes.get(id);};
