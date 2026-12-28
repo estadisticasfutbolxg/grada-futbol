@@ -20,7 +20,7 @@ Solo aparecen competiciones con scores disponibles en el perfil elegido. El prom
 
 ## Edad y mes de nacimiento
 
-Las barras comparan las medias ponderadas de los seis tramos de edad y los doce meses, con el recuento de jugadores. La edad y el mes requieren una fecha de FotMob verificada. Se usa una sola ficha por jugador, con la suma de sus minutos en las competiciones visibles. Pulsar un tramo de edad muestra hasta cinco fichas por score.
+Los puntos sobre un eje ajustado y rotulado comparan las medias ponderadas de los seis tramos de edad y los doce meses, con el recuento de jugadores. El rango se calcula con las medias visibles. La edad y el mes requieren una fecha de FotMob verificada. Se usa una sola ficha por jugador, con la suma de sus minutos en las competiciones visibles. Pulsar un tramo de edad muestra hasta cinco fichas por score.
 
 ## Relación entre métricas
 

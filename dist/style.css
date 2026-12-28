@@ -646,3 +646,7 @@ button.age-band:disabled{opacity:.55}
 .relationship-table button[aria-pressed=true],.relationship-table button:focus-visible{outline:2px solid #144638;outline-offset:1px}
 #analysis-cell-players h3{margin-top:24px}
 @media(max-width:550px){.relationship-table{border-spacing:2px}.relationship-table th{font-size:.67rem}}
+.score-zoom-axis{display:flex;justify-content:space-between;font-size:.73rem;font-weight:600;color:#486155;gap:2px;white-space:nowrap}
+.age-track{display:block;width:100%}
+.birth-month-chart .score-zoom-axis{min-width:170px}
+@media(max-width:550px){.age-head .score-zoom-axis span:not(:first-child):not(:last-child){display:none}}

@@ -124,15 +124,17 @@
    if(finite(value)){
     const py=y(value),label=esc(group.name+' · Actual '+fmt(value));
     dots+='<path class="history-live-dot'+state+'" data-history-series="'+esc(group.key)+'" data-history-at="current" fill="'+color+'" d="M'+edge+','+(py-7)+' l7,7 -7,7 -7,-7 Z" tabindex="0" role="button" aria-label="'+label+'"><title>'+label+'</title></path>';
-    ends.push({key:group.key,name:group.name,color,state,last:live,y:py,current:true});
-   }else if(last)ends.push({key:group.key,name:group.name||'Score',color,state,last,y:y(last.entry.score),unavailable:!!group.current});
+    ends.push({key:group.key,region:group.region,name:group.name,color,state,last:live,y:py,current:true});
+   }else if(last)ends.push({key:group.key,region:group.region,name:group.name||'Score',color,state,last,y:y(last.entry.score),unavailable:!!group.current});
   });
   // Separate labels only; never move a point or its data coordinate.
   ends.sort((a,b)=>a.y-b.y);ends.forEach((e,i)=>{e.labelY=Math.max(top+labelMargin,e.y,i?ends[i-1].labelY+labelStep:top+labelMargin);});
   for(let i=ends.length-1;i>=0;i--)ends[i].labelY=Math.min(ends[i].labelY,i===ends.length-1?height-bottom-labelMargin:ends[i+1].labelY-labelStep);
-  const labels=ends.map(e=>{const limit=compact?14:25,name=e.name.length>limit?e.name.slice(0,limit-1)+'…':e.name,px=e.current?edge:x(Date.parse(e.last.createdAt)),py=e.y,lx=edge+14,old=!e.current&&(e.unavailable||Date.parse(e.last.createdAt)<max);
+  const labels=ends.map(e=>{const limit=compact?14:25,showRegion=e.region&&e.name.length>limit;
+   const title=showRegion?e.name.slice(0,-e.region.length-3):e.name;
+   const name=title.length>limit?title.slice(0,limit-1)+'…':title,px=e.current?edge:x(Date.parse(e.last.createdAt)),py=e.y,lx=edge+14,old=!e.current&&(e.unavailable||Date.parse(e.last.createdAt)<max);
    const when=e.current?'Actual':date(e.last.createdAt);
-   return '<g class="history-end-label'+e.state+'" data-history-series="'+esc(e.key)+'" tabindex="0" role="button" aria-label="'+esc(e.name+' · '+fmt(e.last.entry.score)+(old?' · último dato anterior':'')+(e.current?' · actual':'')+'; tocar para destacar')+'"><title>'+esc(e.name+' · '+when+' · '+fmt(e.last.entry.score))+'</title><path class="history-label-leader" d="M'+px+','+py+' L'+(edge+6)+','+py+' L'+(lx-3)+','+e.labelY+'"/><path class="history-label-swatch" stroke="'+e.color+'" d="M'+lx+','+(e.labelY-10)+' h22"/><text class="history-end-name" x="'+lx+'" y="'+(e.labelY+4)+'">'+esc(name)+'</text><text class="history-end-value" x="'+lx+'" y="'+(e.labelY+19)+'">'+fmt(e.last.entry.score)+(e.current?' · actual':old?' · anterior':'')+'</text></g>';
+   return '<g class="history-end-label'+e.state+'" data-history-series="'+esc(e.key)+'" tabindex="0" role="button" aria-label="'+esc(e.name+' · '+fmt(e.last.entry.score)+(old?' · último dato anterior':'')+(e.current?' · actual':'')+'; tocar para destacar')+'"><title>'+esc(e.name+' · '+when+' · '+fmt(e.last.entry.score))+'</title><path class="history-label-leader" d="M'+px+','+py+' L'+(edge+6)+','+py+' L'+(lx-3)+','+e.labelY+'"/><path class="history-label-swatch" stroke="'+e.color+'" d="M'+lx+','+(e.labelY-10)+' h22"/><text class="history-end-name" x="'+lx+'" y="'+(e.labelY+4)+'">'+esc(name)+'</text><text class="history-end-value" x="'+lx+'" y="'+(e.labelY+19)+'">'+fmt(e.last.entry.score)+(showRegion?' · '+esc(e.region):e.current?' · actual':old?' · anterior':'')+'</text></g>';
   }).join('');
   const grid=scale.ticks.map(v=>'<line x1="'+left+'" x2="'+edge+'" y1="'+y(v)+'" y2="'+y(v)+'"/><text x="'+(left-9)+'" y="'+(y(v)+4)+'" text-anchor="end">'+(v*1000).toLocaleString('es-ES',{maximumFractionDigits:1})+'</text>').join('');
   const axisDate=(time,at,anchor)=>'<text class="history-axis-date" x="'+at+'" y="'+(height-35)+'" text-anchor="'+anchor+'"><tspan x="'+at+'">'+esc(new Intl.DateTimeFormat('es-ES',{day:'numeric',month:'short',timeZone:'Europe/Madrid'}).format(new Date(time)))+'</tspan><tspan x="'+at+'" dy="16">'+esc(new Intl.DateTimeFormat('es-ES',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Madrid'}).format(new Date(time)))+'</tspan></text>';

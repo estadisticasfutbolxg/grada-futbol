@@ -10,12 +10,17 @@
   const value=e=>metric==='score'?e.score:e.units?.[metric];
   return rows.filter(e=>Number.isFinite(value(e))).sort((a,b)=>value(b)-value(a)||a.name.localeCompare(b.name,'es')||a.key.localeCompare(b.key)).slice(0,maxSeries);
  }
- function create({document,fetcher,history:H,buildSnapshot,onChange=()=>{},leagueName=id=>id,currentPlayers=null,synchronize=null,currentRecord=()=>null,isVisible=()=>false,canSaveCurrent=()=>true,canInitialize=()=>true}){
+ function create({document,fetcher,history:H,buildSnapshot,onChange=()=>{},leagueName=(id,name)=>name||id,currentPlayers=null,synchronize=null,currentRecord=()=>null,isVisible=()=>false,canSaveCurrent=()=>true,canInitialize=()=>true}){
   const get=id=>document.getElementById(id),pinned=new Set(),colors=new Map(),initialPending=new Set();let initializing=null,saving=null,referenceOnly=false,automatic=true,focusedKey=null,focusedAt=null;let loadedKeys=[];let latest=null,changes={},catalog=new Map(),pending=[],points=[],cursor=null,selection='',generation=0,working=false,loading=null;
   const message=text=>{get('history-message').textContent=text;};
   // Keep the durable catalog separate: an unsaved score must never become
   // a previous score, a delta, or a historical row.
   let savedEntries=new Map();
+  function displayName(entry){
+   if(!entry)return '';
+   if(entry.kind==='league'||entry.kind==='team'||entry.kind==='ideal')return leagueName(entry.scope,entry.name);
+   return entry.name;
+  }
   function rebuildCatalog(){
    catalog=new Map(savedEntries);
    if(currentPlayers)for(const e of currentPlayers())catalog.set(e.key,e);
@@ -35,7 +40,7 @@
   async function request(url,options={}){const r=await fetcher(url,{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(120000),...options});if(!r.ok){let text;try{text=(await r.json()).error;}catch(_){}throw Error(text||'Histórico no disponible.');}return r.json();}
   function updateOptions(){
    const fold=v=>String(v).normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('es'),kind=get('history-kind').value||'player',query=fold((get('history-search').value||'').trim()),previous=selection;
-   const display=e=>e.kind==='league'||(e.kind==='ideal'&&e.scope!=='leagues'&&e.key==='ideal:'+e.scope)?leagueName(e.scope):e.name;
+   const display=displayName;
    const matches=[...catalog.values()].filter(e=>e.kind===kind&&(!query||fold(display(e)).includes(query))).sort((a,b)=>a.name.localeCompare(b.name,'es'));
    const rows=matches.slice(0,250);if(selection&&!rows.some(e=>e.key===selection)){const selected=matches.find(e=>e.key===selection);if(selected)rows.unshift(selected);else selection='';}
    if(!rows.length&&catalog.has(previous)){rows.push(catalog.get(previous));selection=previous;}
@@ -52,7 +57,7 @@
     const value=measure(live?current:saved),old=measure(saved),different=live&&H.fmt(value)!==H.fmt(old);
     const d=unit==='score'?changes[key]:changes[key]?.units?.[unit];
     const note=different?'<small>Guardado '+H.fmt(old)+'</small>':referenceOnly?'':H.deltaHTML(d);
-    return '<span class="history-comparison-chip'+(focusedKey===key?' is-focused':'')+'"><button type="button" class="linkbtn" data-history-focus="'+H.esc(key)+'" aria-pressed="'+(focusedKey===key)+'"><svg width="30" height="12" aria-hidden="true"><line x1="1" y1="6" x2="29" y2="6" stroke="'+color+'" stroke-width="3"/></svg><span class="history-chip-copy"><b>'+H.esc(e.name)+'</b><span>'+(live?'Actual ':'Guardado ')+H.fmt(value)+(focusedKey===key?' · destacada':'')+'</span>'+note+'</span></button><button type="button" class="history-remove" data-history-remove="'+H.esc(key)+'" aria-label="Quitar '+H.esc(e.name)+'"'+(keys.length<2?' disabled':'')+'>×</button></span>';
+    return '<span class="history-comparison-chip'+(focusedKey===key?' is-focused':'')+'"><button type="button" class="linkbtn" data-history-focus="'+H.esc(key)+'" aria-pressed="'+(focusedKey===key)+'"><svg width="30" height="12" aria-hidden="true"><line x1="1" y1="6" x2="29" y2="6" stroke="'+color+'" stroke-width="3"/></svg><span class="history-chip-copy"><b>'+H.esc(displayName(e))+'</b><span>'+(live?'Actual ':'Guardado ')+H.fmt(value)+(focusedKey===key?' · destacada':'')+'</span>'+note+'</span></button><button type="button" class="history-remove" data-history-remove="'+H.esc(key)+'" aria-label="Quitar '+H.esc(displayName(e))+'"'+(keys.length<2?' disabled':'')+'>×</button></span>';
    }).join('');
    get('history-pin').disabled=!selection||pinned.has(selection)||pinned.size>=maxSeries-1;get('history-clear').hidden=keys.length<2;get('history-unfocus').hidden=!focusedKey;
   }
@@ -123,16 +128,20 @@
    renderCurrent();renderSelection();
    const rows=[...points].sort((a,b)=>Date.parse(a.createdAt)-Date.parse(b.createdAt)),keys=activeKeys(),plot=rows.map(p=>metricPoint(pointFor(p,selection)));
    const width=get('history-chart').clientWidth||(typeof window==='object'?window.innerWidth-48:860);
-   get('history-chart').innerHTML=H.comparisonChart(keys.map(key=>({key,name:catalog.get(key).name,color:colors.get(key),current:metricPoint(currentRecord(key)||{}),points:rows.map(p=>metricPoint(pointFor(p,key)))})),{width,highlight:focusedKey});
+   get('history-chart').innerHTML=H.comparisonChart(keys.map(key=>{
+    const entry=catalog.get(key),name=displayName(entry);
+    const region=(entry.kind==='league'||entry.kind==='ideal')&&name.startsWith(entry.name+' · ')?name.slice(entry.name.length+3):'';
+    return {key,name,region,color:colors.get(key),current:metricPoint(currentRecord(key)||{}),points:rows.map(p=>metricPoint(pointFor(p,key)))};
+   }),{width,highlight:focusedKey});
    const info=get('history-point-info');info.hidden=!focusedKey;
    if(focusedKey){
     const live=currentRecord(focusedKey),p=focusedAt==='current'||(!focusedAt&&live)?null:rows.find(p=>p.createdAt===focusedAt)||rows.at(-1);
     const value=metricPoint(p?pointFor(p,focusedKey):live||{}).entry?.score;
-    info.innerHTML='<strong>'+H.esc(catalog.get(focusedKey).name)+'</strong><span>'+(p?'Guardado ':'Actual ')+H.fmt(value)+(p?' · '+H.esc(H.date(p.createdAt)):'')+'</span>';
+    info.innerHTML='<strong>'+H.esc(displayName(catalog.get(focusedKey)))+'</strong><span>'+(p?'Guardado ':'Actual ')+H.fmt(value)+(p?' · '+H.esc(H.date(p.createdAt)):'')+'</span>';
    }
 
-   get('history-comparison-table').innerHTML=keys.length<2?'':'<div class="tablewrap"><table><thead><tr><th>Score</th><th>Entidad</th><th>Cambio</th><th>Captura · Madrid</th></tr></thead><tbody>'+rows.map((p,i)=>keys.map(key=>{const point=metricPoint(pointFor(p,key)),previous=i?metricPoint(pointFor(rows[i-1],key)):null;return '<tr><td data-label="Score" class="highlight">'+H.fmt(point.entry?.score)+'</td><td data-label="Entidad">'+H.esc(catalog.get(key).name)+'</td><td data-label="Cambio">'+H.deltaHTML(H.change(point,previous,point.entry,previous?.entry))+'</td><td data-label="Captura · Madrid">'+H.esc(H.date(point.createdAt))+'</td></tr>';}).join('')).reverse().join('')+'</tbody></table></div>';
-   get('history-detail-title').textContent='Detalle de '+(catalog.get(selection)?.name||'la entidad seleccionada');
+   get('history-comparison-table').innerHTML=keys.length<2?'':'<div class="tablewrap"><table><thead><tr><th>Score</th><th>Entidad</th><th>Cambio</th><th>Captura · Madrid</th></tr></thead><tbody>'+rows.map((p,i)=>keys.map(key=>{const point=metricPoint(pointFor(p,key)),previous=i?metricPoint(pointFor(rows[i-1],key)):null;return '<tr><td data-label="Score" class="highlight">'+H.fmt(point.entry?.score)+'</td><td data-label="Entidad">'+H.esc(displayName(catalog.get(key)))+'</td><td data-label="Cambio">'+H.deltaHTML(H.change(point,previous,point.entry,previous?.entry))+'</td><td data-label="Captura · Madrid">'+H.esc(H.date(point.createdAt))+'</td></tr>';}).join('')).reverse().join('')+'</tbody></table></div>';
+   get('history-detail-title').textContent='Detalle de '+(displayName(catalog.get(selection))||'la entidad seleccionada');
    get('history-table').innerHTML='<div class="tablewrap"><table><thead><tr><th>Score</th><th>Cambio</th><th>Captura · Madrid</th><th>Perfil / sistema</th><th>Minutos</th><th>Datos y composición</th></tr></thead><tbody>'+plot.map((p,i)=>{const a=p.entry,previous=plot[i-1],d=H.change(p,previous,a,previous?.entry),original=pointFor(rows[i],selection).entry;
     const sources=p.sources.filter(s=>original?.kind!=='league'||s.league===original.scope).map(s=>leagueName(s.league)+' · '+s.source+': '+H.date(s.capturedAt)+(s.fieldsFrom?' (campos '+H.date(s.fieldsFrom)+' — '+H.date(s.fieldsTo)+')':'')).join('; ');
     const members=original?.members?.map(m=>'<li>'+H.esc(m.role)+' · '+H.esc(m.name)+' · '+H.fmt(m.score)+'</li>').join('')||'';
@@ -147,7 +156,7 @@
   async function series(append=false){
    const token=++generation,key=selection,keys=activeKeys();if(!key){points=[];cursor=null;render();return;}
    get('history-more').disabled=true;if(!append){points=[];cursor=null;render();}message('Cargando evolución…');
-   try{const result=await request('/api/history/series?'+(keys.length>1?'keys='+encodeURIComponent(keys.join(',')):'key='+encodeURIComponent(key))+(append&&cursor?'&cursor='+encodeURIComponent(cursor):''));if(token!==generation)return;loadedKeys=keys;points=append?[...points,...result.points]:result.points;cursor=result.cursor;render();message(referenceOnly?'Esperando la primera captura de tus datos completos. La referencia publicada no cuenta como evolución.':(keys.length>1?'Comparando '+keys.length+' entidades':catalog.get(key)?.name||'Evolución')+(points[0]?' · Última captura guardada: '+H.date(points[0].createdAt):''));}
+   try{const result=await request('/api/history/series?'+(keys.length>1?'keys='+encodeURIComponent(keys.join(',')):'key='+encodeURIComponent(key))+(append&&cursor?'&cursor='+encodeURIComponent(cursor):''));if(token!==generation)return;loadedKeys=keys;points=append?[...points,...result.points]:result.points;cursor=result.cursor;render();message(referenceOnly?'Esperando la primera captura de tus datos completos. La referencia publicada no cuenta como evolución.':(keys.length>1?'Comparando '+keys.length+' entidades':displayName(catalog.get(key))||'Evolución')+(points[0]?' · Última captura guardada: '+H.date(points[0].createdAt):''));}
    catch(error){if(token===generation)message(error.message);}
    finally{if(token===generation)get('history-more').disabled=false;}
   }

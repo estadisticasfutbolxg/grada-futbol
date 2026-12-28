@@ -24,7 +24,7 @@ test('standing sorts ascending on its first click and unavailable positions stay
  const positionIndex=missing.run("columns().indexOf('leaguePosition')");assert.match(cells(missing).at(-1)[positionIndex],/class="unavailable"/);assert.match(cells(missing).at(-1)[positionIndex],/—/);
 });
 test('standing labels show source and dated provenance safely while the column help stays short',()=>{
- const {h}=setup(),mark=h.run("originMark(data.teams[0],'leaguePosition')");assert(mark.includes('LaLiga · ESPN'));assert(mark.includes('2026'));assert(mark.includes('Madrid'));assert(mark.includes('14 PJ de origen'));
+ const {h}=setup(),mark=h.run("originMark(data.teams[0],'leaguePosition')");assert(mark.includes('LaLiga · España · ESPN'));assert(mark.includes('2026'));assert(mark.includes('Madrid'));assert(mark.includes('14 PJ de origen'));
  const help=h.queryAll('[data-help]').find(b=>b.dataset.help==='leaguePosition');help.onclick();assert(h.node('#column-tooltip').textContent.length<=170);assert.match(h.node('#column-tooltip').textContent,/Puesto/);
  const trusted=h.context.GradaStandings;h.context.GradaStandings={...trusted,lookup:()=>({...standing(3,'9000002'),competition:'Liga <img src=x>',source:'ESPN" onmouseover="bad',phase:'league"><script>bad</script>'})};
  const escaped=h.run("originMark(data.teams[0],'leaguePosition')");assert(escaped.includes('&lt;img'));assert(escaped.includes('&quot;'));assert(!escaped.includes('<script>'));assert(!escaped.includes('<img src=x>'));assert(!escaped.includes('title="Liga <'));

@@ -99,3 +99,12 @@ test('birth distributions count players once and weight only visible minutes',()
  const hidden=D.birthGroups(model,'all',births,new Set(['laliga','austria']));
  assert.match(D.ageHTML({groups:hidden.ages,missing:hidden.missing}),/Sin jugadores/);
 });
+
+test('weighted score dot plots adapt to nearby means and preserve scale boundaries',()=>{
+ const scale=(...means)=>D.weightedScale(means.map(weightedMean=>({weightedMean})));
+ assert.deepEqual(scale(.297,.331,.315),{min:290,max:340,ticks:[290,300,310,320,330,340]});
+ assert.equal(scale(0).min,0);
+ assert.equal(scale(1).max,1000);
+ assert(scale(1).min<1000);
+ assert.deepEqual(scale(null),{min:0,max:1000,ticks:[0,250,500,750,1000]});
+});
