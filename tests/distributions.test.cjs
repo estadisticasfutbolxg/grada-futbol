@@ -4,9 +4,20 @@ test('histogram bins conserve known scores, include zero and one and never turn 
  const players=[0,0.1,0.99,1,null].map((score,i)=>({id:String(i),name:'Player '+i,league_key:'laliga',score})),model={data:{metadata:{},players},players:new Map(players.map(p=>[p,{score:p.score,profileKey:'DEL'}]))};
  const bins=D.histograms(model);assert.equal(bins.length,1);assert.equal(bins[0].count,4);assert.deepEqual(bins[0].bins,[1,1,0,0,0,0,0,0,0,2]);assert.equal(bins[0].bins.reduce((a,b)=>a+b),4);assert.equal(D.histograms(model,'POR').length,0);assert(D.histogramHTML(bins).includes('4'));assert(D.histogramHTML([]).includes('No hay scores'));
 });
-test('scatter uses each existing profile percentile, preserving zero and excluding incomplete pairs',()=>{
- const players=[{id:'one',name:'<unsafe>',team:'Club'},{id:'two',name:'Two',team:'Club'}],model={data:{metadata:{},players},players:new Map(players.map((p,i)=>[p,{score:0,profileKey:'DEL',displayAxes:[{key:'goals',value:1,percentile:0},...(i?[]:[{key:'xa',value:2,percentile:100}])]}]))};
- const report=D.scatter(model,'DEL','goals','xa');assert.equal(report.points.length,1);assert.equal(report.excluded,1);assert.equal(report.points[0].x,0);assert.equal(report.points[0].y,100);assert(D.scatterHTML(report,'Goles','xA').includes('&lt;unsafe&gt;'));assert(!D.scatterHTML(report,'Goles','xA').includes('<unsafe>'));assert.equal(D.axes(model).length,2);
+test('relationship groups canonical percentiles including zero, boundaries and 100',()=>{
+ const players=[{id:'one',name:'<unsafe>',team:'Club'},{id:'two',name:'Two',team:'Club'},{id:'three',name:'Three',team:'Club'}];
+ const model={data:{metadata:{league_key:'laliga'},players},players:new Map(players.map((p,i)=>[p,{
+  score:0,profileKey:'DEL',displayAxes:[{key:'goals',percentile:[0,20,99][i]},...(i<2?[{key:'xa',percentile:[100,80][i]}]:[])]
+ }]))};
+ const report=D.relationship(model,'DEL','goals','xa');
+ assert.equal(report.total,2);
+ assert.equal(report.excluded,1);
+ assert.deepEqual(report.cells[20].map(player=>player.x),[0]);
+ assert.deepEqual(report.cells[21].map(player=>player.x),[20]);
+ assert.match(D.relationshipHTML(report,'Goles','xA'),/data-relationship-cell="20"/);
+ assert.match(D.relationshipPlayersHTML(report.cells[20]),/&lt;unsafe&gt;/);
+ assert.equal(D.relationship(model,'DEL','goals','xa',new Set(['laliga'])).total,0);
+ assert.equal(D.axes(model).length,2);
 });
 test('boxplots keep the score axis fixed and the frequency map normalizes different populations',()=>{
  const players=[['laliga',0],['laliga',1],['portugal',0],['portugal',0],['portugal',1],['portugal',1]].map(([league_key,score],i)=>({id:String(i),league_key,score})),model={data:{metadata:{},players},players:new Map(players.map(p=>[p,{score:p.score,profileKey:'DEL'}]))};
@@ -14,18 +25,29 @@ test('boxplots keep the score axis fixed and the frequency map normalizes differ
  const peak={id:'peak',league_key:'serie-a'};model.data.players.push(peak);model.players.set(peak,{score:0,profileKey:'DEL'});const withPeak=D.histograms(model);assert(D.heatmapHTML(withPeak).includes('data-frequency-maximum="100"'));assert(D.heatmapHTML(withPeak,{hidden:new Set(['serie-a'])}).includes('data-frequency-maximum="100"'));
  assert.equal(groups.find(g=>g.id==='laliga').median,0.5);assert.equal(groups.find(g=>g.id==='laliga').p25,0.25);assert.equal(groups.find(g=>g.id==='portugal').p25,0);for(const column of ['Mediana','25 %','75 %','90 %'])assert(D.summaryHTML(groups).includes(column));
 });
-test('zoom window updates coordinates and ticks, culls outside points and keeps point sizes and original values',()=>{
- const result={excluded:0,points:[{id:'one',name:'One',team:'Club',league:'laliga',score:0.5,x:25,y:75},{id:'two',name:'Two',team:'Club',league:'laliga',score:0,x:0,y:0}]},before=JSON.stringify(result),html=D.scatterHTML(result,'X','Y',{viewport:{x0:20,x1:30,y0:70,y1:80}});assert(html.includes('cx="355" cy="220" r="4.5"'));assert(html.includes('data-x-min="20"'));assert(!html.includes('data-analysis-player="two"'));assert(html.includes('P25'));assert.equal(JSON.stringify(result),before);
-});
 test('single-player quantiles and summaries preserve exact scores and do not infer them from histogram bins',()=>{
  const p={id:'one',league_key:'laliga',minutes:200},model={data:{metadata:{},players:[p]},players:new Map([[p,{score:0.23456789,profileKey:'DEL'}]])};const group=D.histograms(model)[0];for(const k of ['median','p25','p75','p90','min','max','mean'])assert.equal(group[k],0.23456789);assert(D.overviewHTML([group]).includes('235'));
 });
-test('controller renders graphs and replaces their candidates after data or profile changes',()=>{
- const h=harness(),input=fixture();h.run("datasets.set('laliga',{combined:input});initialLoadsComplete=true;activateLeague('laliga');navigate('distributions',false)",{input});assert(h.node('#analysis-histograms').innerHTML.includes('LaLiga'));assert(h.node('#analysis-scatter').innerHTML.includes('data-analysis-player='));
- let prevented=false;h.run('detail=id=>{pickedPlayer=id}',{pickedPlayer:null});const point=h.queryAll('[data-analysis-player]')[0],target={closest:selector=>selector==='svg.distribution-scatter'?{}:selector==='[data-analysis-player]'?point:null};h.node('#analysis-scatter').dispatchEvent({type:'keydown',target,key:'Enter',preventDefault:()=>{prevented=true;}});assert(prevented);assert.equal(h.run('pickedPlayer'),point.dataset.analysisPlayer);h.node('#analysis-scatter').dispatchEvent({type:'click',target});assert.equal(h.run('pickedPlayer'),point.dataset.analysisPlayer);h.run('scatterZoom.zoom(2)');assert.equal(h.run('scatterViewport.x1-scatterViewport.x0'),50);
- const toggle=h.queryAll('[data-distribution-series]')[0];toggle.onclick();assert(!h.node('#analysis-histograms').innerHTML.includes('data-distribution-trace="laliga"'));assert(!h.node('#analysis-scatter').innerHTML.includes('data-analysis-player='));assert(h.node('#analysis-summary').innerHTML.includes('Mediana'));assert.equal(h.context.document.activeElement.dataset.distributionSeries,'laliga');h.queryAll('[data-distribution-reset]')[0].onclick();assert(h.node('#analysis-scatter').innerHTML.includes('data-analysis-player='));assert.equal(h.run('scatterViewport.x1-scatterViewport.x0'),50);
- h.node('#analysis-profile').value='POR';h.node('#analysis-profile').onchange();assert.equal(h.run('analysisProfile'),'POR');assert.equal(h.run('scatterViewport.x1-scatterViewport.x0'),100);assert(h.node('#analysis-scatter').innerHTML.includes('circle'));assert(!h.node('#analysis-x').disabled);
- h.run('data={metadata:{},players:[],teams:[]};scoreModel=GradaScores.build(data);renderDistributions()');assert(h.node('#analysis-histograms').innerHTML.includes('No hay scores'));assert(h.node('#analysis-x').disabled);assert(!/NaN|undefined/.test(h.node('#analysis-scatter').innerHTML));
+test('controller updates the relationship matrix after profile, visibility or data changes',()=>{
+ const h=harness(),input=fixture();
+ h.run("datasets.set('laliga',{combined:input});initialLoadsComplete=true;activateLeague('laliga');navigate('distributions',false)",{input});
+ assert.match(h.node('#analysis-histograms').innerHTML,/LaLiga/);
+ assert.match(h.node('#analysis-scatter').innerHTML,/data-relationship-cell=/);
+ const toggle=h.queryAll('[data-distribution-series]')[0];
+ toggle.onclick();
+ assert.doesNotMatch(h.node('#analysis-histograms').innerHTML,/data-distribution-trace="laliga"/);
+ assert.match(h.node('#analysis-scatter').innerHTML,/Sin jugadores/);
+ assert.match(h.node('#analysis-summary').innerHTML,/Mediana/);
+ h.queryAll('[data-distribution-reset]')[0].onclick();
+ assert.match(h.node('#analysis-scatter').innerHTML,/data-relationship-cell=/);
+ h.node('#analysis-profile').value='POR';
+ h.node('#analysis-profile').onchange();
+ assert.equal(h.run('analysisProfile'),'POR');
+ assert(!h.node('#analysis-x').disabled);
+ h.run('data={metadata:{},players:[],teams:[]};scoreModel=GradaScores.build(data);renderDistributions()');
+ assert.match(h.node('#analysis-histograms').innerHTML,/No hay scores/);
+ assert(h.node('#analysis-x').disabled);
+ assert.doesNotMatch(h.node('#analysis-scatter').innerHTML,/NaN|undefined/);
 });
 
 test('identical league titles include their countries in graph labels',()=>{const players=[{id:'one',league_key:'austria'},{id:'two',league_key:'bundesliga'}],model={data:{metadata:{},players},players:new Map(players.map(p=>[p,{score:0.5,profileKey:'DEF'}]))};const names=D.histograms(model).map(g=>g.name);assert(names.includes('Bundesliga · Alemania'));assert(names.includes('Bundesliga · Austria'));});
@@ -70,7 +92,9 @@ test('birth distributions count players once and weight only visible minutes',()
  assert.equal(summary.birthMonths[0].weightedMean,null);
  assert.match(D.monthHTML(summary.birthMonths,summary.missing),/Diciembre/);
  const html=D.ageHTML({groups:summary.ages,missing:summary.missing},1);
- assert.equal((html.match(/<circle /g)||[]).length,2);
+ assert.equal((html.match(/data-band=/g)||[]).length,6);
+ assert.equal((html.match(/data-age-id=/g)||[]).length,2);
+ assert.doesNotMatch(html,/<circle /);
  assert(!html.includes('<name>'));
  const hidden=D.birthGroups(model,'all',births,new Set(['laliga','austria']));
  assert.match(D.ageHTML({groups:hidden.ages,missing:hidden.missing}),/Sin jugadores/);
