@@ -58,10 +58,10 @@
   const grid=Array.from({length:11},(_,i)=>'<path d="M'+x(i/10)+' 26V'+bottom+'" class="distribution-gridline"/><text x="'+x(i/10)+'" y="'+(bottom+24)+'" text-anchor="middle">'+scoreNumber(i/10)+'</text>').join('');
   const rows=visible.map((g,i)=>{
    const y=49+i*42,description=g.name+' · '+g.count+' jugadores · mediana '+scoreNumber(g.median)+' · media ponderada por minutos '+scoreNumber(g.weightedMean)+' · mitad central '+scoreNumber(g.p25)+' a '+scoreNumber(g.p75)+' · mínimo '+scoreNumber(g.min)+' · máximo '+scoreNumber(g.max);
-   const mean=Number.isFinite(g.weightedMean)?'<circle cx="'+x(g.weightedMean)+'" cy="'+y+'" r="4" fill="white" stroke="'+color(g.id)+'" stroke-width="2"/>':'';
-   return '<g class="distribution-boxplot-row" tabindex="0" role="img" aria-label="'+esc(description)+'" data-distribution-trace="'+esc(g.id)+'"><title>'+esc(description)+'</title><text x="12" y="'+(y-2)+'" class="distribution-boxplot-name">'+esc(g.name)+'</text><text x="12" y="'+(y+14)+'" class="distribution-row-sub">'+g.count+' jugadores</text><line x1="'+x(g.min)+'" x2="'+x(g.max)+'" y1="'+y+'" y2="'+y+'" stroke="'+color(g.id)+'" stroke-width="1.5"/><path d="M'+x(g.min)+' '+(y-5)+'v10 M'+x(g.max)+' '+(y-5)+'v10" fill="none" stroke="'+color(g.id)+'"/><rect x="'+x(g.p25)+'" y="'+(y-9)+'" width="'+((g.p75-g.p25)*600)+'" height="18" rx="3" fill="'+color(g.id)+'" fill-opacity=".2" stroke="'+color(g.id)+'"/><line x1="'+x(g.median)+'" x2="'+x(g.median)+'" y1="'+(y-11)+'" y2="'+(y+11)+'" stroke="'+color(g.id)+'" stroke-width="3"/>'+mean+'<text x="885" y="'+(y+5)+'" text-anchor="end" class="distribution-boxplot-median">'+scoreNumber(g.weightedMean)+'</text></g>';
+   const mean=Number.isFinite(g.weightedMean)?'<circle cx="'+x(g.weightedMean)+'" cy="'+y+'" r="4" fill="white" stroke="'+color(g.id)+'" stroke-width="3"/>':'';
+   return '<g class="distribution-boxplot-row" tabindex="0" role="img" aria-label="'+esc(description)+'" data-distribution-trace="'+esc(g.id)+'"><title>'+esc(description)+'</title><text x="12" y="'+(y-2)+'" class="distribution-boxplot-name">'+esc(g.name)+'</text><text x="12" y="'+(y+14)+'" class="distribution-row-sub">'+g.count+' jugadores</text><line x1="'+x(g.min)+'" x2="'+x(g.max)+'" y1="'+y+'" y2="'+y+'" stroke="'+color(g.id)+'" stroke-width="1.5"/><path d="M'+x(g.min)+' '+(y-5)+'v10 M'+x(g.max)+' '+(y-5)+'v10" fill="none" stroke="'+color(g.id)+'"/><rect x="'+x(g.p25)+'" y="'+(y-9)+'" width="'+((g.p75-g.p25)*600)+'" height="18" rx="3" fill="'+color(g.id)+'" fill-opacity=".2" stroke="'+color(g.id)+'"/>'+mean+'<text x="885" y="'+(y+5)+'" text-anchor="end" class="distribution-boxplot-median">'+scoreNumber(g.weightedMean)+'</text></g>';
   }).join('');
-  return '<div class="distribution-chart-frame"><svg class="distribution-combined" viewBox="0 0 910 '+height+'" role="group" aria-label="Comparación de scores por liga: mediana, mitad central y rango" data-score-min="0" data-score-max="1"><rect x="230" y="26" width="600" height="'+(bottom-26)+'" rx="8" class="distribution-plot-bg"/>'+grid+'<text x="12" y="18">Competición</text><text x="885" y="18" text-anchor="end">Media pond.</text>'+rows+(visible.length?'':'<text x="530" y="47" text-anchor="middle">Activa alguna liga en la leyenda</text>')+'</svg></div><p class="sub distribution-boxplot-key">La raya marca la mediana; el punto, la media ponderada por minutos. La banda contiene la mitad central de los jugadores. Los extremos muestran el mínimo y el máximo.</p>'+(legend?legendHTML(ordered,{hidden}):'');
+  return '<div class="distribution-chart-frame"><svg class="distribution-combined" viewBox="0 0 910 '+height+'" role="group" aria-label="Comparación de scores por liga: media ponderada, mitad central y rango" data-score-min="0" data-score-max="1"><rect x="230" y="26" width="600" height="'+(bottom-26)+'" rx="8" class="distribution-plot-bg"/>'+grid+'<text x="12" y="18">Competición</text><text x="885" y="18" text-anchor="end">Media pond.</text>'+rows+(visible.length?'':'<text x="530" y="47" text-anchor="middle">Activa alguna liga en la leyenda</text>')+'</svg></div><p class="sub distribution-boxplot-key">El punto marca la media ponderada por minutos. La banda contiene la mitad central de los jugadores. Los extremos muestran el mínimo y el máximo.</p>'+(legend?legendHTML(ordered,{hidden}):'');
  }
  function heatmapHTML(groups,{hidden=new Set()}={}){
   if(!groups.length)return '<p class="empty">No hay scores disponibles para esta selección.</p>';
@@ -108,24 +108,50 @@
   return '<p class="sub">'+windowPoints.length+' jugadores en esta ventana de '+points.length+' visibles · '+result.excluded+' sin ambos ejes.</p><div class="distribution-chart-frame"><svg class="distribution-scatter" viewBox="0 0 700 460" tabindex="0" role="group" aria-label="'+esc(x)+' frente a '+esc(y)+'; gráfico con zoom" data-x-min="'+view.x0+'" data-x-max="'+view.x1+'" data-y-min="'+view.y0+'" data-y-max="'+view.y1+'"><defs><clipPath id="distribution-scatter-window"><rect x="55" y="50" width="600" height="340"/></clipPath></defs><rect x="55" y="50" width="600" height="340" rx="8" class="distribution-plot-bg"/>'+ticks+'<text x="355" y="445" text-anchor="middle">'+esc(x)+' · percentil</text><text transform="translate(15 220) rotate(-90)" text-anchor="middle">'+esc(y)+' · percentil</text><g clip-path="url(#distribution-scatter-window)">'+dots+'</g></svg></div>'+list;
  }
 
- const bands=['Sub-18','18–20','21–22','23–25','26–29','30–33','34+'];
- function byAge(model,profile,getAge,hidden=new Set()){
-  const groups=bands.map(label=>({label,players:[]}));
+ const ageBands=[
+  {id:'0-20',label:'Hasta 20',min:0,max:20},
+  {id:'21-23',label:'21–23',min:21,max:23},
+  {id:'24-26',label:'24–26',min:24,max:26},
+  {id:'27-29',label:'27–29',min:27,max:29},
+  {id:'30-32',label:'30–32',min:30,max:32},
+  {id:'33+',label:'33 o más',min:33,max:Infinity},
+ ];
+ const months=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+ function birthGroups(model,profile,getBirth,hidden=new Set()){
+  const ages=ageBands.map(band=>({label:band.label,players:[]}));
+  const birthMonths=months.map(label=>({label,players:[]}));
   let missing=0;
   for(const {player,profile:p} of rows(model,profile)){
-   const samples=player.competitionBreakdown||[{competition:player.league_key||model.data.metadata.league_key}];
-   if(!samples.some(s=>!hidden.has(s.competition)))continue;
-   const age=getAge(player);
-   if(!Number.isInteger(age)||age<0||player.identityConflict){missing++;continue;}
-   const band=[18,21,23,26,30,34,Infinity].findIndex(limit=>age<limit);
-   groups[band].players.push({age,score:p.score,id:player.id,name:player.name,team:player.team});
+   const samples=player.competitionBreakdown||[{competition:player.league_key||model.data.metadata?.league_key,minutes:player.minutes}];
+   const visible=samples.filter(sample=>!hidden.has(sample.competition));
+   if(!visible.length)continue;
+   const birth=getBirth(player);
+   if(!birth||!Number.isInteger(birth.age)||birth.age<0||player.identityConflict){missing++;continue;}
+   const minutes=visible.reduce((sum,sample)=>sum+(Number.isFinite(sample.minutes)&&sample.minutes>0?sample.minutes:0),0);
+   const item={age:birth.age,score:p.score,minutes,id:player.id,name:player.name};
+   const ageIndex=ageBands.findIndex(band=>birth.age>=band.min&&birth.age<=band.max);
+   ages[ageIndex].players.push(item);
+   birthMonths[birth.month-1]?.players.push(item);
   }
-  for(const group of groups){
-   group.players.sort((a,b)=>a.score-b.score);
-   const values=group.players.map(p=>p.score);
-   if(values.length)[group.low,group.median,group.high]=[.25,.5,.75].map(q=>quantile(values,q));
+  for(const group of [...ages,...birthMonths]){
+   group.minutes=group.players.reduce((sum,player)=>sum+player.minutes,0);
+   group.weightedCount=group.players.filter(player=>player.minutes>0).length;
+   group.weightedMean=group.minutes?group.players.reduce((sum,player)=>sum+player.score*player.minutes,0)/group.minutes:null;
   }
-  return {groups,missing};
+  return {ages,birthMonths,missing};
+ }
+ function weightedBar(group){
+  const value=group.weightedMean;
+  return '<svg class="age-track" viewBox="0 0 1000 20" preserveAspectRatio="none" aria-hidden="true"><rect y="9" width="1000" height="2" fill="#dbe6df"/>'+
+   (Number.isFinite(value)?'<rect width="'+value*1000+'" y="5" height="10" rx="4" fill="#087151"/>':'')+'</svg>';
+ }
+ function sampleLabel(group){
+  return group.weightedCount+' de '+group.players.length+' jugadores con minutos válidos · '+number(group.minutes)+' minutos';
+ }
+ function monthHTML(groups,missing){
+  const rows=groups.map(group=>'<tr><th scope="row">'+esc(group.label)+'</th><td>'+weightedBar(group)+'</td><td><strong>'+scoreNumber(group.weightedMean)+'</strong></td><td>'+group.players.length+'</td><td>'+number(group.minutes)+'</td></tr>').join('');
+  return '<div class="tablewrap"><table class="birth-month-chart"><thead><tr><th>Mes</th><th>Score · 0–1000</th><th>Media pond.</th><th>Jugadores</th><th>Minutos</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
+   (missing?'<p class="sub">'+missing+' jugadores con score y sin fecha verificada.</p>':'');
  }
  function ageHTML({groups,missing},selected=-1){
   const all=groups.flatMap(g=>g.players),points=groups[selected]?.players||all;
@@ -137,9 +163,9 @@
   const ticks=Array.from({length:steps+1},(_,i)=>{const a=min+Math.round((max-min)*i/(steps||1));return '<text x="'+x(a)+'" y="286" text-anchor="middle">'+a+'</text>';}).join('');
   const dots=points.map(p=>'<circle data-age-id="'+esc(p.id)+'" cx="'+x(p.age)+'" cy="'+y(p.score)+'" r="4"><title>'+esc(p.name)+' · '+p.age+' años · '+scoreNumber(p.score)+' puntos</title></circle>').join('');
   const chart='<div class="age-canvas"><svg viewBox="-30 -12 756 340" role="img" aria-label="Score de 0 a 1000 por edad en años"><text x="54" y="14">Score</text>'+grid+ticks+dots+'<text x="371" y="311" text-anchor="middle">Edad en años</text></svg></div>';
-  const ranges=groups.map((g,i)=>'<button type="button" class="age-band" data-band="'+i+'" aria-pressed="'+(selected===i)+'"'+(g.players.length?'':' disabled')+'><span>'+g.label+'</span><svg class="age-track" viewBox="-10 0 1020 20" preserveAspectRatio="none" aria-hidden="true"><rect y="9" width="1000" height="2" fill="#dbe6df"/>'+(g.players.length?'<rect x="'+g.low*1000+'" y="5" width="'+(g.high-g.low)*1000+'" height="10" fill="#76b69b"/><path d="M'+g.median*1000+' 1v18" stroke="#104936" stroke-width="3" vector-effect="non-scaling-stroke"/>':'')+'</svg><strong>'+scoreNumber(g.median)+'</strong><span>'+g.players.length+'</span></button>').join('');
+  const ranges=groups.map((group,i)=>'<button type="button" class="age-band" data-band="'+i+'" aria-pressed="'+(selected===i)+'" title="'+esc(sampleLabel(group))+'"'+(group.players.length?'':' disabled')+'><span>'+group.label+'</span>'+weightedBar(group)+'<strong>'+scoreNumber(group.weightedMean)+'</strong><span>'+group.players.length+'</span></button>').join('');
   const leaders=[...points].sort((a,b)=>b.score-a.score).slice(0,5).map(p=>'<button type="button" class="age-leader" data-age-id="'+esc(p.id)+'"><strong>'+scoreNumber(p.score)+'</strong> '+esc(p.name)+' · '+p.age+' años</button>').join('');
-  return '<p class="sub">'+points.length+' jugadores · '+(groups[selected]?.label||'Todas las edades')+' · '+missing+' sin edad verificada en la selección general. Pulsa una franja para aislarla o vuelve a pulsarla para ver todas.</p><div class="age-grid">'+chart+'<div><div class="age-band age-head"><span>Edad</span><span>0 — 1000</span><span>Mediana</span><span>Jug.</span></div>'+ranges+'<p class="sub">La barra cubre la mitad central de los scores. La marca indica la mediana.</p></div></div><h3>Mejores scores de la selección</h3><div class="age-leaders">'+leaders+'</div>';
+  return '<p class="sub">'+points.length+' jugadores · '+(groups[selected]?.label||'Todas las edades')+' · '+missing+' sin edad verificada en la selección general. Pulsa una franja para aislarla o vuelve a pulsarla para ver todas.</p><div class="age-grid">'+chart+'<div><div class="age-band age-head"><span>Edad</span><span>0 — 1000</span><span>Media pond.</span><span>Jug.</span></div>'+ranges+'<p class="sub">La barra muestra la media ponderada por minutos en las competiciones visibles.</p></div></div><h3>Mejores scores de la selección</h3><div class="age-leaders">'+leaders+'</div>';
  }
- const api={byAge,ageHTML,profiles,rows,histograms,axes,scatter,legendHTML,histogramHTML,heatmapHTML,teamLinesHTML,summaryHTML,overviewHTML,scatterHTML};if(node)module.exports=api;else root.GradaDistributions=api;
+ const api={ageBands,months,birthGroups,ageHTML,monthHTML,profiles,rows,histograms,axes,scatter,legendHTML,histogramHTML,heatmapHTML,teamLinesHTML,summaryHTML,overviewHTML,scatterHTML};if(node)module.exports=api;else root.GradaDistributions=api;
 })(typeof window==='object'?window:globalThis);
