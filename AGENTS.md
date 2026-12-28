@@ -36,6 +36,7 @@ GRADA es una web de estadísticas de fútbol en español. Usa HTML/CSS/JavaScrip
 - `.agents/skills/grada-loop/SKILL.md`: ejecutar una tarea y dejar un relevo claro.
 - `.agents/skills/grada-data/SKILL.md`: importar, calcular o revisar estadísticas de StatsBomb.
 - `.agents/skills/grada-review/SKILL.md`: revisar un diff y preparar una entrega verificable.
+- [.agents/skills/grada-charts/SKILL.md](.agents/skills/grada-charts/SKILL.md) para diseñar y revisar gráficos.
 
 En Codex se pueden invocar como `$grada-loop`, `$grada-data` y `$grada-review`. En otros asistentes, abre el `SKILL.md` y aplica sus instrucciones. Estos archivos no instalan herramientas ni conceden acceso a GitHub.
 

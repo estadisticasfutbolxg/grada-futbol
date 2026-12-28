@@ -17,8 +17,9 @@ REQUIRED = [
 def check(root):
     errors = [f'Falta {name}' for name in REQUIRED if not (root / name).is_file()]
     skills = sorted((root / '.agents/skills').glob('*/SKILL.md'))
-    if len(skills) != 3:
-        errors.append('Se esperan las tres skills del proyecto')
+    required_skills = {'grada-data', 'grada-loop', 'grada-review', 'grada-charts'}
+    for name in sorted(required_skills - {skill.parent.name for skill in skills}):
+        errors.append(f'Falta la skill {name}')
     for skill in skills:
         text = skill.read_text(encoding='utf-8')
         front = re.match(r'\A---\n(.*?)\n---\n', text, re.S)

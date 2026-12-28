@@ -32,7 +32,6 @@ let tablePage=0,tableRows=[],tablePageKey='',tableData=null;
 let selectedNation='ESP';const nationCache=new WeakMap();
 let analysisProfile='all',analysisX='goals',analysisY='xa';
 const hiddenDistributionLeagues=new Set();
-let scatterZoom=null,scatterViewport={x0:0,x1:100,y0:0,y1:100},scatterViewportContext=[];
 let selectedIdeal='leagues',selectedIdealClub='';const idealCache=new WeakMap();
 const defaultFieldLeaderMinutes=200;
 const leaderMinimums={field:defaultFieldLeaderMinutes,saves:180};
@@ -723,16 +722,24 @@ function renderDistributions(){
   $('#analysis-heatmap').innerHTML=GradaDistributions.heatmapHTML(groups,chartOptions);
   $('#analysis-team-lines').innerHTML=GradaDistributions.teamLinesHTML(scoreModel,chartOptions);
   $('#analysis-summary').innerHTML=GradaDistributions.summaryHTML(groups);
-  const context=[scoreModel,analysisProfile,analysisX,analysisY];
-  if(context.some((value,i)=>value!==scatterViewportContext[i]))scatterViewport={x0:0,x1:100,y0:0,y1:100};
-  scatterViewportContext=context;scatterZoom?.destroy();
-  const points=GradaDistributions.scatter(scoreModel,analysisProfile,analysisX,analysisY),x=GradaRadar.axis(analysisX)?.label||'',y=GradaRadar.axis(analysisY)?.label||'',container=$('#analysis-scatter');
-  const draw=viewport=>{
-    scatterViewport=viewport;
-    const zoom=100/(viewport.x1-viewport.x0),disabled=points.points.some(p=>!hiddenDistributionLeagues.has(p.league))?'':' disabled';
-    container.innerHTML='<div class="chart-zoom-controls" role="group" aria-label="Zoom del gráfico"><button type="button" data-chart-zoom="in" aria-label="Acercar gráfico"'+disabled+'>+ Acercar</button><button type="button" data-chart-zoom="out" aria-label="Alejar gráfico"'+disabled+'>− Alejar</button><button type="button" data-chart-zoom="reset"'+disabled+'>Restablecer</button><span role="status">Zoom ×'+new Intl.NumberFormat('es-ES',{maximumFractionDigits:1}).format(zoom)+' · X '+seasonValue(viewport.x0)+'–'+seasonValue(viewport.x1)+' · Y '+seasonValue(viewport.y0)+'–'+seasonValue(viewport.y1)+'</span></div>'+GradaDistributions.scatterHTML(points,x,y,{...chartOptions,viewport})+'<p class="sub chart-zoom-help">Arrastra para moverte. Acerca con los botones, dos dedos o Ctrl + rueda. Con el gráfico enfocado: +, −, flechas y 0 para restablecer. Pulsa un punto sin arrastrar para ver al jugador.</p>';
+  const matrix=GradaDistributions.relationship(scoreModel,analysisProfile,analysisX,analysisY,hiddenDistributionLeagues);
+  const x=GradaRadar.axis(analysisX)?.label||'',y=GradaRadar.axis(analysisY)?.label||'';
+  const explorer=$('#analysis-scatter'),results=$('#analysis-cell-players');
+  explorer.innerHTML=GradaDistributions.relationshipHTML(matrix,x,y);
+  results.innerHTML='';
+  explorer.onclick=event=>{
+    const button=event.target.closest('[data-relationship-cell]');
+    if(!button)return;
+    const cell=matrix.cells[Number(button.dataset.relationshipCell)];
+    if(!cell?.length)return;
+    for(const entry of explorer.querySelectorAll('[data-relationship-cell][aria-pressed="true"]'))entry.setAttribute('aria-pressed','false');
+    button.setAttribute('aria-pressed','true');
+    results.innerHTML=GradaDistributions.relationshipPlayersHTML(cell);
   };
-  draw(scatterViewport);scatterZoom=GradaChartZoom.bind(container,{view:scatterViewport,onChange:draw,onSelect:id=>detail(id,false)});
+  results.onclick=event=>{
+    const player=event.target.closest('[data-analysis-player]');
+    if(player)detail(player.dataset.analysisPlayer,false);
+  };
   $$('[data-distribution-series]').forEach(button=>button.onclick=()=>{const id=button.dataset.distributionSeries;if(hiddenDistributionLeagues.has(id))hiddenDistributionLeagues.delete(id);else hiddenDistributionLeagues.add(id);renderDistributions();$$('[data-distribution-series]').find(b=>b.dataset.distributionSeries===id)?.focus();});
   $$('[data-distribution-reset]').forEach(button=>button.onclick=()=>{hiddenDistributionLeagues.clear();renderDistributions();$$('[data-distribution-series]')[0]?.focus();});
   $$('[data-analysis-team]').forEach(button=>button.onclick=()=>detail(button.dataset.analysisTeam,true));
@@ -804,7 +811,6 @@ async function renderCalendar(retryFailed=false){
 }
 $('#calendar-retry').onclick=()=>renderCalendar(true);
 function navigate(v,scroll=true,preserveSort=false){
-  if(v!=='distributions'){scatterZoom?.destroy();scatterZoom=null;}
   if(v==='fantasy'&&currentLeague!=='laliga'){view=v;activateLeague('laliga');if(scroll)window.scrollTo({top:0,behavior:'smooth'});return;}
   if(['nations','ideal'].includes(v)&&currentLeague!=='leagues'){view=v;activateLeague('leagues');if(scroll)window.scrollTo({top:0,behavior:'smooth'});return;}
   if(['players','overview'].includes(v)&&view!==v&&!activeLeaderKey&&!preserveSort){sort='radarArea';direction=-1;}

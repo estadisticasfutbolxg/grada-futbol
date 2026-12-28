@@ -38,12 +38,21 @@
  function axes(model,profile='all'){
   return [...new Set(rows(model,profile).flatMap(({profile:p})=>(p.displayAxes||p.axes||[]).map(a=>a.key)))].map(key=>({key,label:radar.axis(key)?.label||key})).sort((a,b)=>a.label.localeCompare(b.label,'es'));
  }
- function scatter(model,profile,x,y){
-  const available=rows(model,profile),points=[];
-  for(const row of available){const axes=row.profile.displayAxes||row.profile.axes||[],a=axes.find(a=>a.key===x),b=axes.find(a=>a.key===y);if(!Number.isFinite(a?.percentile)||!Number.isFinite(b?.percentile))continue;
-   points.push({id:row.player.id,name:row.player.name,team:row.player.team,league:row.player.league_key||model.data.metadata.league_key,score:row.profile.score,x:a.percentile,y:b.percentile,xValue:a.value,yValue:b.value});
+ const percentileBands=['0–<20','20–<40','40–<60','60–<80','80–100'];
+ function relationship(model,profile,x,y,hidden=new Set()){
+  const cells=Array.from({length:25},()=>[]);
+  let total=0,excluded=0;
+  for(const {player,profile:scored} of rows(model,profile)){
+   const samples=player.competitionBreakdown||[{competition:player.league_key||model.data.metadata?.league_key}];
+   if(!samples.some(sample=>!hidden.has(sample.competition)))continue;
+   const axes=scored.displayAxes||scored.axes||[];
+   const a=axes.find(axis=>axis.key===x)?.percentile,b=axes.find(axis=>axis.key===y)?.percentile;
+   if(![a,b].every(value=>Number.isFinite(value)&&value>=0&&value<=100)){excluded++;continue;}
+   const column=Math.min(4,Math.floor(a/20)),row=Math.min(4,Math.floor(b/20));
+   cells[row*5+column].push({id:player.id,name:player.name,team:player.team,score:scored.score,x:a,y:b});
+   total++;
   }
-  return {points,excluded:available.length-points.length};
+  return {cells,total,excluded};
  }
  const scoreNumber=value=>Number.isFinite(value)?String(Math.round(value*1000)):'—';
  const groupOrder=(a,b)=>(b.weightedMean??-1)-(a.weightedMean??-1)||a.name.localeCompare(b.name,'es')||a.id.localeCompare(b.id);
@@ -98,14 +107,26 @@
   const mean=minutes?groups.reduce((sum,g)=>sum+g.weightedTotal,0)/minutes:null;
   return [['Competiciones con score',groups.length],['Fichas con score',count],['Media ponderada',mean]].map(([label,value])=>'<div class="distribution-kpi"><span>'+label+'</span><strong>'+(label==='Media ponderada'?scoreNumber(value):number(value))+'</strong></div>').join('');
  }
- function scatterHTML(result,x,y,{hidden=new Set(),viewport:requested}={}){
-  const view=(node?require('./chart-zoom.js'):root.GradaChartZoom).viewport(requested),points=result.points.filter(p=>!hidden.has(p.league));
-  if(!points.length)return '<p class="empty">No hay jugadores visibles con ambos ejes. Muestra alguna liga o prueba otro perfil.</p>';
-  const windowPoints=points.filter(p=>p.x>=view.x0&&p.x<=view.x1&&p.y>=view.y0&&p.y<=view.y1),px=value=>55+(value-view.x0)/(view.x1-view.x0)*600,py=value=>390-(value-view.y0)/(view.y1-view.y0)*340;
-  const ticks=Array.from({length:5},(_,i)=>{const a=view.x0+(view.x1-view.x0)*i/4,b=view.y0+(view.y1-view.y0)*i/4;return '<path d="M55 '+py(b)+'H655 M'+px(a)+' 50V390" class="distribution-gridline"/><text x="'+px(a)+'" y="411" text-anchor="middle">'+number(a)+'</text><text x="45" y="'+(py(b)+5)+'" text-anchor="end">'+number(b)+'</text>';}).join('');
-  const dots=windowPoints.map(p=>{const label=p.name+' · '+p.team+' · '+x+': P'+number(p.x)+' · '+y+': P'+number(p.y)+' · score '+scoreNumber(p.score);return '<circle class="distribution-point" fill="'+color(p.league)+'" cx="'+px(p.x)+'" cy="'+py(p.y)+'" r="4.5" tabindex="0" role="button" data-analysis-player="'+esc(p.id)+'" aria-label="'+esc(label)+'"><title>'+esc(label)+'</title></circle>';}).join('');
-  const listed=[...windowPoints].sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name,'es')).slice(0,50),list=listed.length?'<details class="distribution-window-list"><summary>Ver jugadores de esta ventana · '+listed.length+' de '+windowPoints.length+'</summary><p class="sub">Ordenados por score. Esta lista permite elegir jugadores cuyos puntos coinciden. Acerca más para reducir la selección.</p><div class="tablewrap"><table><thead><tr><th>Score</th><th>Jugador</th><th>Equipo</th><th>'+esc(x)+' · percentil</th><th>'+esc(y)+' · percentil</th></tr></thead><tbody>'+listed.map(p=>'<tr><td>'+scoreNumber(p.score)+'</td><td><button class="namebtn" data-analysis-player="'+esc(p.id)+'">'+esc(p.name)+'</button></td><td>'+esc(p.team)+'</td><td>'+number(p.x)+'</td><td>'+number(p.y)+'</td></tr>').join('')+'</tbody></table></div></details>':'';
-  return '<p class="sub">'+windowPoints.length+' jugadores en esta ventana de '+points.length+' visibles · '+result.excluded+' sin ambos ejes.</p><div class="distribution-chart-frame"><svg class="distribution-scatter" viewBox="0 0 700 460" tabindex="0" role="group" aria-label="'+esc(x)+' frente a '+esc(y)+'; gráfico con zoom" data-x-min="'+view.x0+'" data-x-max="'+view.x1+'" data-y-min="'+view.y0+'" data-y-max="'+view.y1+'"><defs><clipPath id="distribution-scatter-window"><rect x="55" y="50" width="600" height="340"/></clipPath></defs><rect x="55" y="50" width="600" height="340" rx="8" class="distribution-plot-bg"/>'+ticks+'<text x="355" y="445" text-anchor="middle">'+esc(x)+' · percentil</text><text transform="translate(15 220) rotate(-90)" text-anchor="middle">'+esc(y)+' · percentil</text><g clip-path="url(#distribution-scatter-window)">'+dots+'</g></svg></div>'+list;
+ function relationshipHTML({cells,total,excluded},x,y){
+  if(!total)return '<p class="empty">Sin jugadores visibles con ambos percentiles.</p>';
+  const max=Math.max(...cells.map(cell=>cell.length));
+  const headings=percentileBands.map(band=>'<th scope="col">'+band+'</th>').join('');
+  const rows=percentileBands.map((band,row)=>{
+   const cellsInRow=cells.slice(row*5,row*5+5).map((cell,column)=>{
+    const count=cell.length,level=Math.ceil(5*count/max),index=row*5+column;
+    const label=x+' P'+percentileBands[column]+' · '+y+' P'+band+' · '+count+' jugadores';
+    return '<td><button type="button" class="frequency-level-'+level+'" data-relationship-cell="'+index+'" aria-label="'+esc(label)+'" aria-pressed="false"'+(count?'':' disabled')+'>'+number(count)+'</button></td>';
+   }).join('');
+   return '<tr><th scope="row">'+band+'</th>'+cellsInRow+'</tr>';
+  }).reverse().join('');
+  return '<p class="sub">'+number(total)+' jugadores con ambos percentiles · '+number(excluded)+' sin datos en uno o ambos ejes. Pulsa una celda para ver sus jugadores.</p>'+
+   '<div class="relationship-matrix"><p class="sub">'+esc(y)+' en filas · '+esc(x)+' en columnas</p>'+
+   '<table class="relationship-table" aria-label="Jugadores por combinación de percentiles"><thead><tr><th scope="col">Percentil</th>'+headings+'</tr></thead><tbody>'+rows+'</tbody></table></div>';
+ }
+ function relationshipPlayersHTML(points){
+  const best=[...points].sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name,'es')).slice(0,20);
+  return '<h3>Jugadores de la celda</h3><p class="sub">'+best.length+' de '+points.length+', ordenados por score.</p><div class="tablewrap"><table><thead><tr><th>Jugador</th><th>Equipo</th><th>Score</th></tr></thead><tbody>'+
+   best.map(player=>'<tr><th scope="row"><button type="button" class="namebtn" data-analysis-player="'+esc(player.id)+'">'+esc(player.name)+'</button></th><td>'+esc(player.team)+'</td><td>'+scoreNumber(player.score)+'</td></tr>').join('')+'</tbody></table></div>';
  }
 
  const ageBands=[
@@ -154,18 +175,13 @@
    (missing?'<p class="sub">'+missing+' jugadores con score y sin fecha verificada.</p>':'');
  }
  function ageHTML({groups,missing},selected=-1){
-  const all=groups.flatMap(g=>g.players),points=groups[selected]?.players||all;
+  const all=groups.flatMap(group=>group.players),points=groups[selected]?.players||all;
   if(!all.length)return '<p class="empty">Sin jugadores con edad y score para esta selección.</p>';
-  const min=Math.min(...all.map(p=>p.age)),max=Math.max(...all.map(p=>p.age));
-  const x=a=>min===max?371:54+634*(a-min)/(max-min),y=s=>265-240*s;
-  const grid=Array.from({length:6},(_,i)=>'<path d="M54 '+y(i/5)+'H688" stroke="#d7e3db"/><text x="44" y="'+(y(i/5)+4)+'" text-anchor="end">'+i*200+'</text>').join('');
-  const steps=Math.min(10,max-min);
-  const ticks=Array.from({length:steps+1},(_,i)=>{const a=min+Math.round((max-min)*i/(steps||1));return '<text x="'+x(a)+'" y="286" text-anchor="middle">'+a+'</text>';}).join('');
-  const dots=points.map(p=>'<circle data-age-id="'+esc(p.id)+'" cx="'+x(p.age)+'" cy="'+y(p.score)+'" r="4"><title>'+esc(p.name)+' · '+p.age+' años · '+scoreNumber(p.score)+' puntos</title></circle>').join('');
-  const chart='<div class="age-canvas"><svg viewBox="-30 -12 756 340" role="img" aria-label="Score de 0 a 1000 por edad en años"><text x="54" y="14">Score</text>'+grid+ticks+dots+'<text x="371" y="311" text-anchor="middle">Edad en años</text></svg></div>';
   const ranges=groups.map((group,i)=>'<button type="button" class="age-band" data-band="'+i+'" aria-pressed="'+(selected===i)+'" title="'+esc(sampleLabel(group))+'"'+(group.players.length?'':' disabled')+'><span>'+group.label+'</span>'+weightedBar(group)+'<strong>'+scoreNumber(group.weightedMean)+'</strong><span>'+group.players.length+'</span></button>').join('');
   const leaders=[...points].sort((a,b)=>b.score-a.score).slice(0,5).map(p=>'<button type="button" class="age-leader" data-age-id="'+esc(p.id)+'"><strong>'+scoreNumber(p.score)+'</strong> '+esc(p.name)+' · '+p.age+' años</button>').join('');
-  return '<p class="sub">'+points.length+' jugadores · '+(groups[selected]?.label||'Todas las edades')+' · '+missing+' sin edad verificada en la selección general. Pulsa una franja para aislarla o vuelve a pulsarla para ver todas.</p><div class="age-grid">'+chart+'<div><div class="age-band age-head"><span>Edad</span><span>0 — 1000</span><span>Media pond.</span><span>Jug.</span></div>'+ranges+'<p class="sub">La barra muestra la media ponderada por minutos en las competiciones visibles.</p></div></div><h3>Mejores scores de la selección</h3><div class="age-leaders">'+leaders+'</div>';
+  return '<div class="age-band age-head"><span>Edad</span><span>0–1000 puntos</span><span>Media pond.</span><span>Jug.</span></div>'+ranges+
+   '<p class="sub">'+number(all.length)+' jugadores con edad y score · '+missing+' sin edad verificada. Pulsa un tramo para ver sus cinco mejores scores.</p>'+
+   (selected>=0?'<h3>Mejores scores · '+esc(groups[selected].label)+'</h3><div class="age-leaders">'+leaders+'</div>':'');
  }
- const api={ageBands,months,birthGroups,ageHTML,monthHTML,profiles,rows,histograms,axes,scatter,legendHTML,histogramHTML,heatmapHTML,teamLinesHTML,summaryHTML,overviewHTML,scatterHTML};if(node)module.exports=api;else root.GradaDistributions=api;
+ const api={ageBands,months,birthGroups,ageHTML,monthHTML,profiles,rows,histograms,axes,relationship,legendHTML,histogramHTML,heatmapHTML,teamLinesHTML,summaryHTML,overviewHTML,relationshipHTML,relationshipPlayersHTML};if(node)module.exports=api;else root.GradaDistributions=api;
 })(typeof window==='object'?window:globalThis);
