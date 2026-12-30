@@ -327,7 +327,8 @@ function columns() {
   if(view!=='rankings'&&isLeaderRate(sort)){base=base.filter(k=>k!==sort&&!(unit==='90'&&k===GradaMetrics.fixedRates[sort]));base.splice(base.indexOf('name')+1,0,sort);}
   if(!isTeamView())base.splice(Math.max(base.indexOf('team')+1,1),0,'nationality','tacticalRole');
   base=[...new Set(base)];
-  const primary=isTeamView()?(view==='rankings'&&activeUnit()?GradaSquads.unitKeys[activeUnit()].area:'teamArea'):'radarArea';
+  const scoreColumn=isTeamView()?(view==='rankings'&&activeUnit()?GradaSquads.unitKeys[activeUnit()].area:'teamArea'):'radarArea';
+  const primary=view==='players'&&activeLeaderKey?activeLeaderKey:scoreColumn;
   return GradaExplore.scoreFirst(base,primary);
 }
 
@@ -492,8 +493,12 @@ function renderTable() {
   if(leaderRate){$('#leader-kpi-min').value=leaderMinimum(activeLeaderKey);$('#leader-kpi-note').textContent=labels[activeLeaderKey]+' · minutos de la fuente de esta tasa. El mismo mínimo se aplica en portada.';}
   hideHelp(true);
   const cols = columns(), a = rows();
+  const tableViewport=$('#score-table-viewport');
   const pageKey=[currentLeague,view,rankingProfile,sort,direction,unit,activeLeaderKey].join('|');
-  if(data!==tableData||pageKey!==tablePageKey||a.length!==tableRows.length||a.some((p,i)=>p!==tableRows[i]))tablePage=0;
+  if(data!==tableData||pageKey!==tablePageKey||a.length!==tableRows.length||a.some((p,i)=>p!==tableRows[i])){
+    tablePage=0;
+    tableViewport.scrollTop=0;
+  }
   tableRows=a;tablePageKey=pageKey;tableData=data;
   tablePage=Math.min(tablePage,Math.max(0,Math.ceil(a.length/tablePageSize)-1));
   const offset=tablePage*tablePageSize,page=a.slice(offset,offset+tablePageSize);
@@ -513,8 +518,14 @@ function renderTable() {
   $('#table-pagination').hidden=a.length<=tablePageSize;
   $('#table-page-status').textContent=Math.min(offset+1,a.length)+'–'+(offset+page.length)+' de '+a.length;
   $('#table-previous').disabled=tablePage===0;$('#table-next').disabled=offset+page.length>=a.length;
-  $('#table-previous').onclick=()=>{if(tablePage>0){tablePage--;renderTable();$('#thead').scrollIntoView({block:'nearest'});}};
-  $('#table-next').onclick=()=>{if(offset+page.length<a.length){tablePage++;renderTable();$('#thead').scrollIntoView({block:'nearest'});}};
+  function goToPage(index){
+    tablePage=index;
+    renderTable();
+    tableViewport.scrollTop=0;
+    tableViewport.scrollIntoView({block:'start'});
+  }
+  $('#table-previous').onclick=()=>{if(tablePage>0)goToPage(tablePage-1);};
+  $('#table-next').onclick=()=>{if(offset+page.length<a.length)goToPage(tablePage+1);};
   $('#radar-table-note').hidden=false;
   $('#radar-table-note').textContent=view==='rankings'&&activeUnit()?GradaSquads.unitDefinition(activeUnit())+' Los filtros y el mínimo de PJ del equipo no cambian los pesos.':isTeamView()?GradaSquads.definition+' Entre 0 y 1000; cobertura en Jugadores ponderados. Los filtros no cambian pesos ni scores.':view==='rankings'?'Orden por el score único de su posición y perfil; muestra filtrada desde '+rankingMinimum+' minutos. La referencia y el score se mantienen al cambiar de ranking o liga.':'Score único por jugador y perfil, entre 0 y 1000; — si faltan ejes o muestra. La liga y los filtros no cambian la referencia.';
   if(view==='rankings'&&GradaRadar.definition(rankingProfile).roleKey)$('#radar-table-note').textContent+=' Solo puestos publicados verificados; los polivalentes pueden aparecer en varios grupos. Se conserva el mismo score individual; los laterales/carrileros combinan ataque y defensa.';
