@@ -10,8 +10,22 @@ test('home leaders open the full matching ranking, sort by KPI, and enforce sour
  h.run("datasets.set('laliga',{combined:incoming});initialLoadsComplete=true;activateLeague('laliga');navigate('overview',false)",{incoming:d});
  for(const key of keys){
   assert(h.node('#leaders').innerHTML.includes('data-leader-key="'+key+'"'));assert.equal(h.run('leaderMinimum(key)',{key}),200);
-  h.queryAll('[data-leader-sort]').find(b=>b.dataset.leaderSort===key).onclick();assert.equal(h.run('activeLeaderKey'),key);assert.equal(h.run('sort'),key);assert.equal(h.run('unit'),'90');assert.equal(h.node('#leader-kpi-filter').hidden,false);assert.equal(h.run('columns()[0]'),'radarArea');
+  h.queryAll('[data-leader-sort]').find(b=>b.dataset.leaderSort===key).onclick();assert.equal(h.run('activeLeaderKey'),key);assert.equal(h.run('sort'),key);assert.equal(h.run('unit'),'90');assert.equal(h.node('#leader-kpi-filter').hidden,false);assert.equal(h.run('columns()[0]'),key);assert(h.run("columns().includes('radarArea')"));
   const actual=h.run('rows()'),expected=d.players.filter(p=>p.pos!=='POR'&&metrics.metric(p,key)!==null&&p.minutes>=200).sort((a,b)=>metrics.metric(b,key)-metrics.metric(a,key)||a.name.localeCompare(b.name));assert.deepEqual(actual.map(p=>p.id),expected.map(p=>p.id));
  }
  const p=d.players.find(p=>p.pos==='MED');p.metricContexts={interceptions:{source:'FotMob',minutes:199,reportedPer90:99}};h.run('candidate=p',{p});assert.equal(h.run("leaderEligible(candidate,'interceptionsPer90')"),false);p.metricContexts.interceptions.minutes=200;assert.equal(h.run("leaderEligible(candidate,'interceptionsPer90')"),true);h.run("setLeaderMinimum('field',0)");assert.equal(h.run("leaderEligible(candidate,'interceptionsPer90')"),true);
+});
+
+test('leader links place their own metric first and keep it first after sorting another column',()=>{
+ const h=harness(),data=fixture();
+ h.run("datasets.set('laliga',{combined:incoming});initialLoadsComplete=true;activateLeague('laliga');navigate('overview',false)",{incoming:data});
+ for(const key of ['goals','assists','completedPer90','xg','savesPer90']){
+  h.queryAll('[data-leader-sort]').find(item=>item.dataset.leaderSort===key).onclick();
+  assert.equal(h.run('columns()[0]'),key);
+  assert.match(h.node('#thead').innerHTML,new RegExp('^<tr><th[^>]+><div class="column-head"><button data-sort="'+key+'"'));
+  h.run("sort='minutes';renderTable()");
+  assert.equal(h.run('columns()[0]'),key);
+ }
+ h.run("activeLeaderKey=null;navigate('players',false)");
+ assert.equal(h.run('columns()[0]'),'radarArea');
 });
