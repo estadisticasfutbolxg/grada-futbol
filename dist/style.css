@@ -654,3 +654,7 @@ button.age-band:disabled{opacity:.55}
 .age-track{display:block;width:100%}
 .birth-month-chart .score-zoom-axis{min-width:170px}
 @media(max-width:550px){.age-head .score-zoom-axis span:not(:first-child):not(:last-child){display:none}}
+@media(max-width:600px){
+ #ideal .national-toolbar>label{display:grid;gap:8px;min-width:0;width:100%}
+ #ideal .national-toolbar select{width:100%;min-width:0;max-width:100%}
+}

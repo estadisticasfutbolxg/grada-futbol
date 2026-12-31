@@ -80,3 +80,25 @@ test('ideal cards and roster show verified domestic nationality without changing
  }
  const originalView=require('../dist/nations').lineup(global,model);assert(!originalView.includes('nation-nationality'));assert(!originalView.includes('<th scope="col">Nacionalidad</th>'));
 });
+
+test('the top seven XI excludes other domestic leagues and uses existing scores and minutes',()=>{
+ const f=fixture(),outside=eleven('belgium',100,0.6);
+ f.datasets.push({metadata:{league_key:'belgium'},players:outside.map(row=>row.player),teams:[{id:'combined:404',name:'Other club'}]});
+ for(const row of outside){
+  f.model.data.players.push(row.player);
+  f.model.players.set(row.player,{score:row.score,profileLabel:row.player.pos});
+  f.model.roles.set(row.player,row.profile);
+ }
+ const regular=ideal.build(f.model,{datasets:f.datasets});
+ const model=ideal.build(f.model,{datasets:f.datasets,includeTopSeven:true});
+ const group=model.groups.find(entry=>entry.id==='europe-top7');
+ assert.equal(group.availableLeagues,1);
+ assert.equal(group.expectedLeagues,7);
+ assert(group.complete);
+ assert.equal(group.score,regular.groups.find(entry=>entry.id==='laliga').score);
+ assert.equal(model.groups[0].score,regular.groups[0].score);
+ assert(group.slots.every(slot=>slot.candidate.player.league_key==='laliga'));
+ assert.equal(ideal.clubs(model,'europe-top7').length,1);
+ assert.match(ideal.lineup(group,model),/1\/7 ligas cargadas/);
+ assert(!regular.groups.some(entry=>entry.id==='europe-top7'));
+});
