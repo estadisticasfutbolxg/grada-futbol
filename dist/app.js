@@ -237,10 +237,10 @@ function val(p,k) {
   const n = metric(p,k);
   if (n === null) return '<span class="unavailable" tabindex="0" title="'+esc(missingReason(p,k))+'" aria-label="'+esc(missingReason(p,k))+'">—</span>';
   if(k==='leaguePosition')return n+'.º';
-  if(scoreKeys.has(k))return GradaHistory.fmt(n);
+  if(scoreKeys.has(k))return formatScore(p,k,n);
   const factor = ['goalsPerXg','assistsPerXa'].includes(k);
   const decimals = k==='xgPerShot'?3:['xg','xa','xga','xgaOnTarget','psxg','prevented','delta','xgot'].includes(k)?2:view==='rankings'&&rankingAxisKeys.has(k)?2:factor || Object.hasOwn(GradaMetrics.perMatch,k) || GradaMetrics.fixedRates[k] || unit === '90' && rates.has(k) ? 2 : ['xg','xa','xgaOnTarget','psxg','psxgEfficiency','delta','conversion','savepct','xga','psxg','prevented','minutes','accuracy','xgot','shotsPer90',...GradaFotmob.publishedRates,...GradaFotmob.percentages].includes(k) ? 1 : 0;
-  return new Intl.NumberFormat('es-ES',{minimumFractionDigits:view==='rankings'&&rankingAxisKeys.has(k)?2:factor?2:0,maximumFractionDigits:decimals}).format(n)+(factor?'×':'')+scoreDelta(p,k,n);
+  return new Intl.NumberFormat('es-ES',{minimumFractionDigits:view==='rankings'&&rankingAxisKeys.has(k)?2:factor?2:0,maximumFractionDigits:decimals}).format(n)+(factor?'×':'');
 }
 function historyScopeModel(scope){
   const context=scoreContext(),target=scope==='all'?context.reference:GradaLeagues.group(scope)?groupData(scope):datasets.get(scope)?.combined;
@@ -286,6 +286,9 @@ function currentHistoryRecord(key){
   const result={modelHash:GradaHistory.modelHash,season:'2026/27',leagues:historyLeagues(),entry};context.historyCurrent.set(key,result);return result;
 }
 function historyLeagues(){return scoreContext().inputs.map(d=>d.metadata.league_key);}
+function formatScore(record,key,value){
+  return GradaHistory.fmt(value)+scoreDelta(record,key,value);
+}
 function scoreDelta(p,key,value){
   if(!scoreHistory||!scoreKeys.has(key))return '';
   if(key==='radarArea')return scoreHistory.delta(GradaHistory.playerKey(p),value,historyLeagues(),null,radarProfiles.get(p)?.profileKey);
@@ -442,7 +445,7 @@ function radarFor(record) {
   const ledger=parts?'<details class="national-ledger"><summary>Desglose por competición · '+parts.length+'</summary><p class="sub">El score usa la temporada disponible, independientemente del filtro. Cada eje conserva su muestra. Totales: suma de cifras conocidas; tasas: minutos propios. Los porcentajes sin denominador publicado son medias por minutos. Un guion no equivale a cero.</p><div class="tablewrap"><table><thead><tr><th>Competición</th><th>Min</th><th>Goles</th><th>Asist.</th><th>xG</th><th>xA</th></tr></thead><tbody>'+parts.map(p=>'<tr><th>'+esc(GradaBranding.competitionName(p.competition,p.label))+'</th>'+['minutes','goals','assists','xg','xa'].map(k=>'<td>'+seasonValue(p[k])+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></details>':'';
   const position=record.seasonPosition?'<p class="sub">Posición de temporada: '+esc(record.pos)+' · puesto publicado en '+esc(GradaBranding.competitionName(record.seasonPosition.competition))+', con prioridad de liga y después minutos, independiente del score.</p>':'';
   const minutes=sample?'<p class="sub">'+seasonValue(sample.minutes)+' min · '+parts.length+(parts.length===1?' competición':' competiciones')+'</p>':'';
-  return minutes+GradaComponents.radar(record,players(),data.metadata,profile)+ledger+(position?'<details><summary>Posición de temporada</summary>'+position+'</details>':'');
+  return minutes+GradaComponents.radar(record,players(),data.metadata,profile,{scoreChange:scoreDelta(record,scoreModel?.teams.has(record)?'teamArea':'radarArea',profile?.score)})+ledger+(position?'<details><summary>Posición de temporada</summary>'+position+'</details>':'');
 }
 function rows() {
   const search=$('#search').value.trim().toLocaleLowerCase('es'),rules=numericRules(),def=GradaRadar.definition(rankingProfile);
@@ -563,10 +566,11 @@ function renderRankingPreviews(){
   for(const def of GradaRadar.rankingDefinitions){
     const key=def.key,target=targets[key],mid=def.aggregateProfile,sum=def.kind==='team',records=sum?teams():players();
     const summary=p=>mid?unitSummary(p,mid):squad(p),score=p=>GradaScores.value(scoreModel,p,def);
+    const scoreKey=sum?(mid?GradaSquads.unitKeys[mid].area:'teamArea'):'radarArea';
     const ranked=records.filter(p=>GradaScores.eligible(scoreModel,p,def)).sort((a,b)=>score(b)-score(a)||a.name.localeCompare(b.name)).slice(0,5);
     $(target).innerHTML=ranked.map((p,i)=>{
       const standing=sum?teamStanding(p):null,coverage=sum?summary(p):null,caption=sum?coverage.validPlayers+' / '+coverage.totalPlayers+' jugadores ponderados':(p.pos==='MED'||radarProfiles.get(p).profileKey==='DEF_FB'?radarProfiles.get(p).profileLabel:p.pos);
-      return '<div class="rank"><span class="ranknum">'+(i+1)+'</span><div class="rankname"><button class="namebtn" data-open-ranking="'+key+'" data-preview-id="'+esc(p.id)+'">'+(sum?GradaBranding.teamLabel(p):esc(p.name))+'</button><small>'+[p.league?GradaBranding.leagueLabel(p.league_key||data?.metadata.league_key,p.league):'',sum?'':GradaBranding.playerClub(p,teams(),{size:'xs'}),sum?(standing?'<span title="'+esc(standingContext(standing))+'">'+esc(standing.position+'.º en '+GradaBranding.competitionName(standing.league_key,standing.competition))+'</span>':'Puesto en liga: —'):'',esc(caption)].filter(Boolean).join(' · ')+'</small></div><div class="rankscore">'+String(Math.round(score(p)*1000))+'<small class="rank-score-label">'+(sum?'Score ponderado':def.kind==='player'?'Score de jugador':'Score 0–1000')+'</small></div></div>';
+      return '<div class="rank"><span class="ranknum">'+(i+1)+'</span><div class="rankname"><button class="namebtn" data-open-ranking="'+key+'" data-preview-id="'+esc(p.id)+'">'+(sum?GradaBranding.teamLabel(p):esc(p.name))+'</button><small>'+[p.league?GradaBranding.leagueLabel(p.league_key||data?.metadata.league_key,p.league):'',sum?'':GradaBranding.playerClub(p,teams(),{size:'xs'}),sum?(standing?'<span title="'+esc(standingContext(standing))+'">'+esc(standing.position+'.º en '+GradaBranding.competitionName(standing.league_key,standing.competition))+'</span>':'Puesto en liga: —'):'',esc(caption)].filter(Boolean).join(' · ')+'</small></div><div class="rankscore">'+formatScore(p,scoreKey,score(p))+'<small class="rank-score-label">'+(sum?'Score ponderado':def.kind==='player'?'Score de jugador':'Score 0–1000')+'</small></div></div>';
     }).join('')+(ranked.length?'':'<p class="empty">Sin candidatos con scores válidos y muestra suficiente.</p>')+'<button class="linkbtn" data-open-ranking="'+key+'" '+(!loaded?'disabled':'')+'>Ver ranking completo →</button>';
   }
   $$('#overview [data-open-ranking]').forEach(button=>button.onclick=()=>openRanking(button.dataset.openRanking,button.dataset.previewId));
@@ -1072,7 +1076,15 @@ $('#nation-select').onchange=()=>{selectedNation=$('#nation-select').value;rende
 $('#nation-complete').onchange=renderNations;
 scoreHistory=GradaHistoryUI.create({currentPlayers,synchronize:syncDevices,currentRecord:currentHistoryRecord,isVisible:()=>view==='history',canSaveCurrent:()=>!refreshing&&!loadingCaptures&&capturesSynced(),canInitialize:()=>!refreshing&&!loadingCaptures&&capturesSynced(),leagueName:(id,name)=>GradaBranding.competitionName(id,name),document:{getElementById:id=>$('#'+id)},fetcher:(...args)=>fetch(...args),history:GradaHistory,
   buildSnapshot:onProgress=>GradaHistoryData.build(scoreContext().inputs,{reference:scoreContext().reference,getModel:historicalModel,id:crypto.randomUUID(),onProgress}),
-  onChange:()=>{if(!loaded)return;if(['overview','players','teams','rankings'].includes(view))renderTable();else if(view==='nations')renderNations();else if(view==='ideal')renderIdeal();}
+  onChange:()=>{
+    if(!loaded)return;
+    if(['overview','players','teams','rankings'].includes(view)){
+      renderTable();
+      if(view==='overview')renderRankingPreviews();
+    }else if(view==='compare')renderCompare();
+    else if(view==='nations')renderNations();
+    else if(view==='ideal')renderIdeal();
+  }
 });
 GradaOwner.init({onRefresh:refreshData});
 $('#refresh').onclick = () => GradaOwner.open();
