@@ -57,3 +57,15 @@ test('crests appear in player/team tables and multi-select without moving the fi
  h.run("view='teams';renderTable();renderTeamComparison();");assert.match(h.node('#thead').innerHTML.match(/<th\b[\s\S]*?<\/th>/)[0],/teamArea/);assert.match(h.node('#team-comparison-body').innerHTML,/assets\/clubs\/8634.png/);assert((h.node('#team-comparison-body').innerHTML.match(/assets\/clubs\/8634.png/g)||[]).length>3);
  h.run("currentLeague='premier-league';datasets.set('premier-league',{combined:data});initialLoadsComplete=true;updateLeagueOptions();");assert.match(h.node('#league-country').innerHTML,/gb-eng.svg/);assert.match(h.node('#league-options').innerHTML,/Inglaterra/);
 });
+
+test('player score changes from history appear in the table, ranking cards and player radar',()=>{
+ const h=loaded();
+ h.run("scoreHistory={delta:(key,value)=>value!==null?GradaHistory.deltaHTML({value:.017,reason:'Captura comparable'}):''};renderTable();renderRankingPreviews()");
+ assert.match(h.node('#tbody').innerHTML,/history-up[^>]*>\+17/);
+ assert.match(h.node('#striker-leaders').innerHTML,/history-up[^>]*>\+17/);
+ h.node('#detail').showModal=()=>{h.node('#detail').open=true;};
+ h.run("detail(data.players.find(player=>player.pos==='DEL').id,false)");
+ assert.match(h.node('#detailbody').innerHTML,/class="radar-area".*history-up[^>]*>\+17/);
+ h.run("scoreHistory={delta:()=>GradaHistory.deltaHTML({value:-.009,reason:'Captura comparable'})};renderTable()");
+ assert.match(h.node('#tbody').innerHTML,/history-down[^>]*>−9/);
+});
