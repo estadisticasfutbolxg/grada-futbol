@@ -32,7 +32,7 @@ let tablePage=0,tableRows=[],tablePageKey='',tableData=null;
 let selectedNation='ESP';const nationCache=new WeakMap();
 let analysisProfile='all',analysisX='goals',analysisY='xa';
 const hiddenDistributionLeagues=new Set();
-let selectedIdeal='leagues',selectedIdealClub='';const idealCache=new WeakMap();
+let selectedIdeal='leagues',selectedIdealClub='';const idealCache=new WeakMap(),idealViewCache=new WeakMap();
 const defaultFieldLeaderMinutes=200;
 const leaderMinimums={field:defaultFieldLeaderMinutes,saves:180};
 const captureStore=GradaRefresh.captureStore();
@@ -667,24 +667,26 @@ function birthFilteredInputs(inputs,{band,limit,month,day}){
 }
 function renderIdeal(){
   if(!loaded||!scoreModel){$('#ideal-ranking').innerHTML='<p class="empty">Cargando onces ideales…</p>';$('#ideal-lineup').innerHTML='';return;}
-  if(!idealCache.has(scoreModel))idealCache.set(scoreModel,GradaIdeal.build(scoreModel,{datasets:scoreContext().inputs}));
+  if(!idealViewCache.has(scoreModel))idealViewCache.set(scoreModel,GradaIdeal.build(scoreModel,{datasets:scoreContext().inputs,includeTopSeven:true}));
   const day=calendarMadridDay.format(new Date());
   const band=GradaDistributions.ageBands.find(item=>item.id===idealAge);
   const limit=idealAge.startsWith('sub-')?Number(idealAge.slice(4)):0;
   const filtered=Boolean(band||limit||idealMonth);
   const model=filtered?GradaIdeal.build(scoreModel,{
-    datasets:birthFilteredInputs(scoreContext().inputs,{band,limit,month:idealMonth,day})
-  }):idealCache.get(scoreModel);
-  const delta=(id,value)=>filtered?'':lineupDelta('ideal',id,value);
+    datasets:birthFilteredInputs(scoreContext().inputs,{band,limit,month:idealMonth,day}),includeTopSeven:true
+  }):idealViewCache.get(scoreModel);
+  const delta=(id,value)=>filtered||id==='europe-top7'?'':lineupDelta('ideal',id,value);
   if(!model.groups.some(group=>group.id===selectedIdeal))selectedIdeal='leagues';
   $('#ideal-select').innerHTML=GradaIdeal.options(model,selectedIdeal);$('#ideal-select').value=selectedIdeal;$('#ideal-select').disabled=!model.groups.length;
   const clubs=GradaIdeal.clubs(model,selectedIdeal);if(!clubs.some(t=>t.id===selectedIdealClub))selectedIdealClub='';
-  $('#ideal-club').innerHTML='<option value="">Todos los equipos · once de la liga</option>'+clubs.map(t=>'<option value="'+esc(t.id)+'">'+esc(t.name+(selectedIdeal==='leagues'?' · '+GradaBranding.competitionName(t.league_key,t.league):''))+'</option>').join('');$('#ideal-club').value=selectedIdealClub;$('#ideal-club').disabled=!clubs.length;
+  const grouped=Boolean(GradaLeagues.group(selectedIdeal));
+  $('#ideal-club').innerHTML='<option value="">Todos los equipos · once del ámbito</option>'+clubs.map(t=>'<option value="'+esc(t.id)+'">'+esc(t.name+(grouped?' · '+GradaBranding.competitionName(t.league_key,t.league):''))+'</option>').join('');$('#ideal-club').value=selectedIdealClub;$('#ideal-club').disabled=!clubs.length;
   $('#ideal-ranking').innerHTML=GradaIdeal.ranking(model,{selected:selectedIdeal,deltaFor:delta});
   const chosen=selectedIdealClub?GradaIdeal.club(model,selectedIdealClub):model.groups.find(group=>group.id===selectedIdeal),club=selectedIdealClub&&model.data.teams.find(t=>t.id===selectedIdealClub),historyId=club?'club:'+club.league_key+':'+club.sourceRecords?.FotMob?.id:selectedIdeal;
   $('#ideal-lineup').innerHTML=GradaIdeal.lineup(chosen&&{...chosen,name:GradaBranding.competitionName(chosen.club?chosen.league:chosen.id,chosen.name)},model,{scoreDelta:delta(historyId,chosen?.score)});
-  const c=model.coverage;
-  $('#ideal-coverage').textContent=c.availableLeagues+'/'+c.expectedLeagues+' ligas disponibles · '+c.eligible+' jugadores con score · '+c.complete+' onces de liga completos. '+(c.availableLeagues<c.expectedLeagues?'Cobertura parcial: faltan ligas. ':'')+'Elige liga y, si quieres, un equipo. Evaluamos siete formaciones con defensa, contención y creación. Score del once: media simple, sin ponderar minutos. Cada jugador conserva su score de temporada: liga y todos los torneos cargados. Mínimo '+GradaRadar.minimumScoreMinutes+' min.';
+  const topSeven=selectedIdeal==='europe-top7'?model.groups.find(group=>group.id===selectedIdeal):null;
+  const c=topSeven||model.coverage;
+  $('#ideal-coverage').textContent=c.availableLeagues+'/'+c.expectedLeagues+' ligas disponibles · '+c.eligible+' jugadores con score · '+(topSeven?GradaLeagues.members(topSeven.id).map(league=>GradaBranding.competitionName(league.id,league.name)).join(', ')+'. ':c.complete+' onces de liga completos. ')+(c.availableLeagues<c.expectedLeagues?'Cobertura parcial: faltan ligas. ':'')+'Elige liga y, si quieres, un equipo. Evaluamos siete formaciones con defensa, contención y creación. Score del once: media simple, sin ponderar minutos. Cada jugador conserva su score de temporada: liga y todos los torneos cargados. Mínimo '+GradaRadar.minimumScoreMinutes+' min.';
   if(filtered){
     const labels=[band?.label||(limit?'Sub-'+limit:''),GradaDistributions.months[idealMonth-1]].filter(Boolean);
     $('#ideal-coverage').textContent=labels.join(' · ')+' · Fechas verificadas en FotMob. Edad a '+day.split('-').reverse().join('/')+'. '+$('#ideal-coverage').textContent;
