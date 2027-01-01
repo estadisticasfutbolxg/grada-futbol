@@ -269,10 +269,11 @@
   }
   function rankingEligible(record,profile,minimum){
     if(!profile||profile.comparableArea===null||!Number.isFinite(minimum)||minimum<0)return false;
-    const team=profile.kind==='team',base=team?record.matches:record.minutes;
+    const team=profile.kind==='team',sample=profile.scoreRecord||record;
+    const base=team?record.matches:sample.minutes;
     if(!Number.isFinite(base)||base<minimum)return false;
     return profile.axes.every(a=>{
-      const ctx=metrics.context(profile.scoreRecord||record,a.key,axes[a.key]?.[1]),minutes=ctx&&Object.hasOwn(ctx,'minutes')?ctx.minutes:record.minutes,matches=ctx&&Object.hasOwn(ctx,'matches')?ctx.matches:record.matches;
+      const ctx=metrics.context(sample,a.key,axes[a.key]?.[1]),minutes=ctx&&Object.hasOwn(ctx,'minutes')?ctx.minutes:sample.minutes,matches=ctx&&Object.hasOwn(ctx,'matches')?ctx.matches:sample.matches;
       return team?Number.isFinite(matches)&&matches>=minimum:Number.isFinite(minutes)?minutes>=minimum:record.pos==='POR'&&minimum<=minimumScoreMinutes&&Number.isFinite(matches)&&matches>=2;
     });
   }
