@@ -49,6 +49,7 @@ test('penalty adjustments aggregate only contributions with own minutes, without
 test('two verified competition samples below 200 minutes qualify together and use the same score in each view',()=>{
  const league=data('laliga',125),cup=data('champions-league',100),season=aggregate(league,cup);
  const player=league.players.find(record=>record.pos==='DEL'),key=C.identity(player);
+ const radar=require('../dist/radar');
  function stat(view,reference){
   const model=S.build(view,{referencePlayers:reference.players});
   return [...model.players].find(([row])=>C.identity(row)===key)[1];
@@ -59,4 +60,8 @@ test('two verified competition samples below 200 minutes qualify together and us
  assert(Number.isFinite(stat(season,season).score));
  assert.equal(stat(league,season).score,stat(season,season).score);
  assert.equal(stat(cup,season).score,stat(season,season).score);
+ assert(radar.rankingEligible(player,stat(league,season),200));
+ assert(!radar.rankingEligible(player,stat(league,season),226));
+ const cupPlayer=cup.players.find(record=>C.identity(record)===key);
+ assert(radar.rankingEligible(cupPlayer,stat(cup,season),200));
 });
