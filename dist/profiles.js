@@ -103,6 +103,10 @@
    for(const key of allowed){
     const context=prior.metricContexts?.[key],current=next.metricContexts[key],value=prior[key];
     if(context?.source!=='FotMob'||context.profileVerified!==true||!Number.isFinite(value)||key!=='prevented'&&value<0)continue;
+    // Match-level evidence fills a gap, and cannot replace a known capture.
+    if(context.derived==='verified_match_partial_sum'||context.derived==='verified_match_sum'){
+     if(Number.isFinite(next[key])||context.minutes>player.minutes||context.matches>player.matches)continue;
+    }
     const newer=Date.parse(context.captured_at)>Date.parse(current?.captured_at||data.metadata.imported_at);
     if(next[key]===null||next[key]===undefined||newer){next[key]=value;next.metricContexts[key]={...context};restored.add(key);fields++;}
    }
