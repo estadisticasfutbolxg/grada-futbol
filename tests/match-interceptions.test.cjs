@@ -16,6 +16,10 @@ test('a verified match can contribute a published zero but not a missing value o
  assert.throws(()=>verifyMatch(page(undefined),expected,player,league),/Conteo ausente/);
  assert.throws(()=>verifyMatch(page(0),{...expected,id:999},player,league),/sin verificar/);
  assert.throws(()=>verifyMatch(page(0),{...expected,minutesPlayed:18},player,league),/sin verificar/);
+ const defensive=page(0);
+ defensive.content.playerStats['690516'].stats[0].stats.blocks={key:'shot_blocks',stat:{value:2}};
+ assert.equal(verifyMatch(defensive,expected,player,league,'shot_blocks'),2);
+ assert.throws(()=>verifyMatch(defensive,expected,player,league,'recoveries'),/Conteo ausente/);
 });
 test('match evidence restores missing interceptions while a known capture keeps precedence',()=>{
  const metadata={league_key:league.id,competition:league.name,season:league.season,season_id:league.fotmobSeason,league_id:league.fotmobId,source:'FotMob',imported_at:'2026-12-27T10:00:00.000Z'};

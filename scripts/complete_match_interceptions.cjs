@@ -14,7 +14,7 @@ function stat(player,key){
  if(values.length!==1||!Number.isInteger(values[0])||values[0]<0)throw Error('Conteo ausente o contradictorio: '+key);
  return values[0];
 }
-function verifyMatch(page,expected,player,league){
+function verifyMatch(page,expected,player,league,key='interceptions'){
  const g=page.general,p=page.content?.playerStats?.[player.id];
  const sameCompetition=g?.leagueId===league.fotmobId||league.kind==='tournament'&&g?.parentLeagueId===league.fotmobId;
  if(String(g?.matchId)!==String(expected.id)||!sameCompetition||!g.finished||
@@ -22,7 +22,7 @@ function verifyMatch(page,expected,player,league){
   String(p.teamId)!==String(player.team_id)||stat(p,'minutes_played')!==expected.minutesPlayed){
   throw Error('Partido, jugador, club, fecha o minutos sin verificar.');
  }
- return stat(p,'interceptions');
+ return stat(p,key);
 }
 function materialize({source,profileFile,matchDir,output}){
  if([source,profileFile,matchDir,output].some(value=>!value)||path.resolve(source)===path.resolve(output))throw Error('Indica capturas de entrada, ficha HTML, partidos HTML y directorio de salida.');
@@ -65,4 +65,4 @@ if(require.main===module){
  const [source,profileFile,matchDir,output]=process.argv.slice(2);
  process.stdout.write(JSON.stringify(materialize({source,profileFile,matchDir,output}),null,2)+'\n');
 }
-module.exports={verifyMatch};
+module.exports={verifyMatch,pageData};

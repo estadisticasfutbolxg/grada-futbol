@@ -10,6 +10,12 @@ Juego limpio mantiene la fórmula vigente. Solo usa contribuciones con ambas tar
 
 Modelo vigente `role_fairplay_radar_v12`. El score de temporada incorpora un bloque de aporte ofensivo para los jugadores de campo. El modelo común es `dist/scores.js`; tablas, tarjetas, fichas, comparador, filtros y generador consumen sus resultados.
 
+### Recuperación desde fichas de partido
+
+Si el resumen de temporada omite un recuento defensivo, se pueden sumar los valores explícitos de las fichas de partido de FotMob. Se verifican el ID de partido, la competición, la fecha, el jugador, su club y sus minutos. Para localizar los partidos de la captura, la lista de apariciones tiene que reproducir sus partidos y minutos de origen. El recuento recuperado usa solo los minutos de los encuentros con dato confirmado. Al unir liga y torneos se verifica ese denominador antes de aplicar el mínimo del eje. Al sincronizar se conserva como respaldo de un campo ausente.
+
+`scripts/recover_match_counts.cjs` prepara la lista de partidos a revisar y genera un lote separado a partir de HTML de FotMob guardado localmente. Su informe distingue qué fichas aportaron un score completo. Los archivos de origen conservan sus totales de equipos, sus registros de partido y sus fechas de catálogo.
+
 ## Jugadores
 
 Cada jugador tiene un único score. Primero se resuelve su posición con las fuentes: POR, DEF, MED o DEL. En MED se resuelve además su perfil estadístico; en DEF se comprueba si tiene puesto de lateral/carrilero publicado. Esos perfiles eligen los ejes antes de calcular el score. La posición usa consenso entre proveedores y, sin acuerdo, la ficha FotMob cuando existe; conserva alternativas y procedencia según [COMBINED.md](COMBINED.md). No se cambia la posición para obtener un score mejor. La referencia usa jugadores de la posición de todas las ligas cargadas; los laterales se comparan con laterales verificados. Se conservan fuente y denominadores por métrica. Seleccionar una liga o ranking solo filtra candidatos; no cambia perfil, ejes, ajuste o score. Una actualización de cifras o referencias sí puede cambiarlos.
