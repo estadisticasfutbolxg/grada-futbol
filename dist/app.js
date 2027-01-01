@@ -287,7 +287,11 @@ function currentHistoryRecord(key){
 }
 function historyLeagues(){return scoreContext().inputs.map(d=>d.metadata.league_key);}
 function formatScore(record,key,value){
-  return GradaHistory.fmt(value)+scoreDelta(record,key,value);
+  const sample=key==='radarArea'?radarProfiles.get(record)?.scoreSample:null;
+  const combinedSample=Number.isFinite(value)&&Number.isFinite(record.minutes)&&record.minutes<GradaRadar.minimumScoreMinutes&&
+    sample?.minutes>=GradaRadar.minimumScoreMinutes&&sample.competitions.length>1;
+  const note=combinedSample?'<small class="metric-source">Temporada · '+seasonValue(sample.minutes)+' min</small>':'';
+  return GradaHistory.fmt(value)+scoreDelta(record,key,value)+note;
 }
 function scoreDelta(p,key,value){
   if(!scoreHistory||!scoreKeys.has(key))return '';
@@ -444,7 +448,7 @@ function radarFor(record) {
   const profile=radarProfiles.get(record),sample=profile?.scoreSample,parts=record.competitionBreakdown||sample?.competitions;
   const ledger=parts?'<details class="national-ledger"><summary>Desglose por competición · '+parts.length+'</summary><p class="sub">El score usa la temporada disponible, independientemente del filtro. Cada eje conserva su muestra. Totales: suma de cifras conocidas; tasas: minutos propios. Los porcentajes sin denominador publicado son medias por minutos. Un guion no equivale a cero.</p><div class="tablewrap"><table><thead><tr><th>Competición</th><th>Min</th><th>Goles</th><th>Asist.</th><th>xG</th><th>xA</th></tr></thead><tbody>'+parts.map(p=>'<tr><th>'+esc(GradaBranding.competitionName(p.competition,p.label))+'</th>'+['minutes','goals','assists','xg','xa'].map(k=>'<td>'+seasonValue(p[k])+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></details>':'';
   const position=record.seasonPosition?'<p class="sub">Posición de temporada: '+esc(record.pos)+' · puesto publicado en '+esc(GradaBranding.competitionName(record.seasonPosition.competition))+', con prioridad de liga y después minutos, independiente del score.</p>':'';
-  const minutes=sample?'<p class="sub">'+seasonValue(sample.minutes)+' min · '+parts.length+(parts.length===1?' competición':' competiciones')+'</p>':'';
+  const minutes=sample?'<p class="sub">Muestra del score · '+seasonValue(sample.minutes)+' min · '+sample.competitions.length+(sample.competitions.length===1?' competición':' competiciones')+'</p>':'';
   return minutes+GradaComponents.radar(record,players(),data.metadata,profile,{scoreChange:scoreDelta(record,scoreModel?.teams.has(record)?'teamArea':'radarArea',profile?.score)})+ledger+(position?'<details><summary>Posición de temporada</summary>'+position+'</details>':'');
 }
 function rows() {

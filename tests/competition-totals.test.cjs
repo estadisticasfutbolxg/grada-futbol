@@ -45,3 +45,18 @@ test('penalty adjustments aggregate only contributions with own minutes, without
  const row=aggregate(a,b).players.find(r=>C.identity(r)===C.identity(p)),info=F.evaluate(row);
  assert.equal(row.penaltiesCommitted,3);assert.equal(row.penaltySample.penaltiesCommitted,1);assert.equal(info.penaltiesCommitted,1);assert.equal(info.penaltiesMinutes,900);assert(Math.abs(info.penaltiesPenaltyFraction-0.05)<1e-12);assert.equal(info.penaltiesContext.coverage.known,1);assert.equal(info.penaltiesContext.coverage.total,2);
 });
+
+test('two verified competition samples below 200 minutes qualify together and use the same score in each view',()=>{
+ const league=data('laliga',125),cup=data('champions-league',100),season=aggregate(league,cup);
+ const player=league.players.find(record=>record.pos==='DEL'),key=C.identity(player);
+ function stat(view,reference){
+  const model=S.build(view,{referencePlayers:reference.players});
+  return [...model.players].find(([row])=>C.identity(row)===key)[1];
+ }
+ assert.equal(stat(league,season).scoreSample.minutes,225);
+ assert.equal(stat(league,league).score,null);
+ assert.equal(stat(cup,cup).score,null);
+ assert(Number.isFinite(stat(season,season).score));
+ assert.equal(stat(league,season).score,stat(season,season).score);
+ assert.equal(stat(cup,season).score,stat(season,season).score);
+});
